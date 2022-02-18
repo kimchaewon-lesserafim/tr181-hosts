@@ -1,0 +1,34 @@
+#!/usr/bin/amxrt
+
+%config {
+    name = "hosts-manager";
+
+    import-dbg = true;
+
+    definition_file = "${name}-definitions.odl";
+    save_file = "${rw_data_path/${name}/${name}/${name}.odl";
+
+    sahtrace = {
+        type = "syslog",
+        level = 200
+    };
+    trace-zones = { hosts-mngr = 200};
+
+    import-dirs = [
+        ".",
+        "${prefix}${plugin-dir}/${name}",
+        "${prefix}${plugin-dir}/modules",
+        "${prefix}/usr/lib/amx/${name}",
+        "${prefix}/usr/lib/amx/modules"
+    ];
+}
+
+import "${name}.so" as "${name}";
+import "mod-dmext.so";
+
+#include "mod_sahtrace.odl";
+include "${definition_file}";
+
+%define {
+    entry-point "${name}".hosts_manager_main;
+}

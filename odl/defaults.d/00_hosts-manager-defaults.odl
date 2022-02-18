@@ -1,0 +1,8 @@
+/**
+ * Default configuration for WNC board
+ * @version 1.0
+ */
+
+%populate {
+
+}
