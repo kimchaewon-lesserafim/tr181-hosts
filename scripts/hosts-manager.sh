@@ -1,5 +1,5 @@
 #!/bin/sh
-
+ulimit -c unlimited
 name="hosts-manager"
 
 case $1 in
