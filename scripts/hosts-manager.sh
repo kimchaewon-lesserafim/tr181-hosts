@@ -4,6 +4,7 @@ name="hosts-manager"
 
 case $1 in
     start|boot)
+        ${name} &
         ;;
     stop|shutdown)
         if [ -f /var/run/${name}.pid ]; then
