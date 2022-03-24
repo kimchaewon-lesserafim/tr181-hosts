@@ -3,4 +3,5 @@
 .idea/*
 .local/*
 **/*.uncrustify
+openwrt/
 ~                 
