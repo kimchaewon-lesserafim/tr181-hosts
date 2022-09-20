@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.5 - 2022-09-20(14:09:55 +0000)
+
+### Other
+
+- [Hosts] Add Hosts plugin which supports the Device.Hosts. data model. [New]
+
 ## Release v0.1.4 - 2022-06-16(10:11:26 +0000)
 
 ### Other
