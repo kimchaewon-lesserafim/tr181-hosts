@@ -59,8 +59,8 @@
 ****************************************************************************/
 #include <amxc/amxc_llist.h>
 
-#if !defined(__TR_HOSTS_PRIV_H__)
-#define __TR_HOSTS_PRIV_H__
+#if !defined(__TR_HOSTS_MANAGER_H__)
+#define __TR_HOSTS_MANAGER_H__
 
 #ifdef __cplusplus
 extern "C" {
@@ -80,9 +80,10 @@ extern "C" {
 
 int _hosts_manager_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 
+amxd_dm_t* hosts_manager_get_dm(void);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif // __TR_HOSTS_PRIV_H__
+#endif // __TR_HOSTS_MANAGER_H__

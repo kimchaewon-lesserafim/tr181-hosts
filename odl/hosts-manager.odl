@@ -3,7 +3,7 @@
 %config {
     name = "hosts-manager";
 
-    import-dbg = true;
+    import-dbg = false;
 
     definition_file = "${name}-definitions.odl";
     save_file = "${rw_data_path/${name}/${name}/${name}.odl";
@@ -25,6 +25,8 @@
 
 import "${name}.so" as "${name}";
 import "mod-dmext.so";
+
+requires "Devices.";
 
 #include "mod_sahtrace.odl";
 include "${definition_file}";

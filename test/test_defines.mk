@@ -1,0 +1,44 @@
+MACHINE = $(shell $(CC) -dumpmachine)
+
+SRCDIR = $(realpath ../../src)
+OBJDIR = $(realpath ../../output/$(MACHINE)/coverage)
+INCDIR = $(realpath ../../include ../../include_priv)
+MOCK_SRCDIR = $(realpath ../common/)
+
+HEADERS = $(wildcard $(INCDIR)/*.h)
+SOURCES = $(wildcard $(SRCDIR)/*.c)
+SOURCES += $(wildcard $(MOCK_SRCDIR)/*.c)
+
+CFLAGS += -Werror -Wall -Wextra -Wno-attributes\
+          --std=gnu99 -g3 -Wmissing-declarations \
+		  $(addprefix -I ,$(INCDIR)) -I$(OBJDIR)/.. \
+		  -fkeep-inline-functions -fkeep-static-functions \
+		  -Wno-format-nonliteral \
+		  $(shell pkg-config --cflags cmocka) -pthread \
+		  -Wno-unused-variable -Wno-unused-parameter \
+		  -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL_DEFAULT=500
+
+LDFLAGS += -fkeep-inline-functions -fkeep-static-functions \
+		   $(shell pkg-config --libs cmocka) \
+		   -lamxc -lamxp -lamxs -lamxd -lamxo -lamxb \
+		   -lgmap-client -lsahtrace\
+		   -ldl -lpthread
+
+WRAP_FUNC=-Wl,--wrap=
+
+MOCK_WRAP = gmap_devices_setLink \
+            gmap_devices_unlink \
+            gmap_devices_createDevice \
+            gmap_device_get \
+            gmap_device_set \
+            gmap_devices_createDevice_ext \
+            gmap_devices_createDeviceOrGetKey \
+            gmap_device_setTag \
+            gmap_ip_device_delete_address \
+            gmap_devices_find \
+            gmap_devices_findByMac \
+            gmap_query_open_ext \
+            gmap_query_close \
+			amxb_be_who_has 
+
+LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))

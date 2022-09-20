@@ -59,18 +59,32 @@
 ****************************************************************************/
 
 #include "hosts_manager.h"
+#include "hosts_sync.h"
 
-int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm, UNUSED amxo_parser_t* parser) {
-    int retval = 0;
+static amxd_dm_t* hosts_dm = NULL;
+
+amxd_dm_t* hosts_manager_get_dm(void) {
+    return hosts_dm;
+}
+
+int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
+                        UNUSED amxo_parser_t* parser) {
+    int rv = 0;
+
+    SAH_TRACEZ_INFO(ME, "Hosts manager Called");
 
     switch(reason) {
     case AMXO_START:
-        SAH_TRACEZ_INFO(ME, "Hosts manager started");
+        hosts_dm = dm;
+        rv = hosts_init(dm, parser);
+        when_failed_trace(rv, exit, ERROR, "Problem with hosts init");
+        SAH_TRACEZ_INFO(ME, "Hosts manager Synced");
         break;
     case AMXO_STOP:
-        SAH_TRACEZ_INFO(ME, "Hosts manager stopped");
+        hosts_cleanup();
+        SAH_TRACEZ_INFO(ME, "Hosts manager Stopped");
         break;
     }
-
-    return retval;
+exit:
+    return rv;
 }

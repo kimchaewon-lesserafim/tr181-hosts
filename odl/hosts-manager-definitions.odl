@@ -27,13 +27,25 @@
        	 * The number of entries in the Host table.
        	 */
 		counted with HostNumberOfEntries;
+		
+		/**
+		 * A non-volatile unique key used to reference this instance. It provides a mechanism for a Controller to label this instance for future reference. 
+		 * The following mandatory constraint MUST be enforced:
+		 * The value MUST NOT be empty.
+		 */
+		%protected %unique %key string DeviceReference {
+			on action validate call check_maximum_length 64;
+            on action validate call check_minimum_length 1;
+        }
 
 		/**
 		 * Unique physical identifier of the host. For many layer 2 technologies this is typically a MAC address.
 		 * 
 		 * @version 1.0
 		 */
-		%read-only string PhysAddress;
+		%read-only string PhysAddress {
+			on action validate call check_maximum_length 64;
+        }
 
 		/**
 		 * [IPAddress] Current IP Address of the host. An empty string if no address is available.
@@ -43,7 +55,9 @@
 		 *
 		 * @version 1.0
 		 */
-		%read-only string IPAddress; 
+		%read-only string IPAddress  {
+			on action validate call check_maximum_length 45;
+        }
 
 		/**
 		 * Comma-separated list (up to 2 items) of strings. Each list item MUST be the Path Name of a row in the DHCPv4.Server.Pool.{i}.Client 
@@ -52,7 +66,7 @@
 		 *
 		 * @version 1.0
 		 */
-		%read-only string DHCPClient;
+		%read-only csv_string DHCPClient;
 
 		/**
 		 * The value MUST the path name of the AssociatedDevice (or equivalent)
@@ -60,7 +74,9 @@
 		 * 
 		 * @version 1.0
 		 */
-		%read-only string AssociatedDevice;
+		%read-only string AssociatedDevice {
+			on action validate call check_maximum_length 256;
+        }
 
 		/**
 		 * The value MUST be the path name of a row in a layer 1 interface table. If the layer 1 device isn’t known,
@@ -68,7 +84,9 @@
 		 *
 		 * @version 1.0
 		 */
-		%read-only string Layer1Interface;
+		%read-only string Layer1Interface {
+			on action validate call check_maximum_length 256;
+        }
 
 		/**
 		 * The value MUST be the Path Name of a row in the IP.Interface table. If the referenced object is deleted,
@@ -77,15 +95,36 @@
 		 *
 		 * @version 1.0
 		 */
-		%read-only string Layer3Interface;
+		%read-only string Layer3Interface {
+			on action validate call check_maximum_length 256;
+        }
+
+		/**
+		 * Type of physical interface through which this host is connected. Enumeration of:
+		 * - Ethernet
+		 * - G.hn
+		 * - HPNA
+		 * - HomePlug
+		 * - MoCA
+		 * - UPA
+		 * - Wi-Fi
+		 * - Other
+		 * 
+		 * @version 1.0
+		 */
+		%read-only string InterfaceType = "Other" {
+			on action validate call check_enum
+				["Ethernet", "Ghn", "HPNA", "HomePlug", "MoCA", "UPA", "Wi-Fi", "Other"];
+        }
 
 		/**
 		 * The device's host name or an empty string if unknown.
 		 *
 		 * @version 1.0
 		 */
-		%read-only string HostName;
-
+		%read-only string HostName {
+			on action validate call check_maximum_length 256;
+        }
 		/**
 		 * Whether or not the host is currently present on the LAN. The method of presence detection is a local matter to the CPE.
 		 * 
@@ -111,7 +150,7 @@
 		 *
 		 * @version 1.0
 		 */
-		%read-only string ActiveLastChange;
+		%read-only datetime ActiveLastChange;
 
 		/**
 		 * The host's known IPv4 addresses. This includes any addresses assigned via DHCP, which can also be accessed 
@@ -129,7 +168,9 @@
 			 *
 			 * @version 1.0
 			 */
-			%read-only string IPAddress;
+			%read-only string IPAddress {
+				on action validate call check_maximum_length 15;
+      	  	}
 		}
 
 		/**
@@ -146,7 +187,9 @@
 			 *
 			 * @version 1.0
 			 */
-			%read-only string IPAddress;
+			%read-only string IPAddress {
+				on action validate call check_maximum_length 45;
+        	}
 		}
 
 		/**
@@ -155,8 +198,7 @@
 		 * @version 1.0
 		 */
 		object WANStats;
-
-	}
+		}
 
     }
 
