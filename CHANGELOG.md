@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.7 - 2022-11-07(12:22:56 +0000)
+
+### Other
+
+- [Hosts] Add support for AccessControl to Device.Hosts.(AccessControl) data model. [New]
+
 ## Release v0.1.6 - 2022-10-13(08:31:45 +0000)
 
 ### Other
