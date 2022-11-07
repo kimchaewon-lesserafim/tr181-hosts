@@ -1,6 +1,8 @@
 /****************************************************************************
 **
-** Copyright (c) 2021 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2021 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or
 ** without modification, are permitted provided that the following
@@ -57,36 +59,28 @@
 ** POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
-#if !defined(__HOSTS_MANAGER_TEST_SETUP_H__)
-#define __HOSTS_MANAGER_TEST_SETUP_H__
 
-#include <amxc/amxc_variant.h>
-#include <amxc/amxc_lqueue.h>
-#include <amxp/amxp_signal.h>
-#include <amxd/amxd_dm.h>
-#include <amxb/amxb_types.h>
-#include <amxb/amxb_register.h>
-#include <amxc/amxc.h>
-#include <amxs/amxs.h>
-#include <amxo/amxo.h>
-#include <amxp/amxp_slot.h>
-#include <amxb/amxb.h>
-#include <gmap/gmap.h>
+#if !defined(__HOSTS_TEST_SYNC_H__)
+#define __HOSTS_TEST_SYNC_H__
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define UNUSED __attribute__((unused))
 
-int test_setup(UNUSED void** state);
-int test_teardown(UNUSED void** state);
-amxd_dm_t* get_dummy_dm(void);
-amxo_parser_t* get_dummy_parser(void);
-amxb_bus_ctx_t* get_dummy_bus_ctx(void);
+
+
+
+int test_setup(void** state);
+int test_teardown(void** state);
+
+void hosts_sync_init_success(void** state);
+void hosts_sync_init_failure(void** state);
+void hosts_sync_add_remove_success(void** state);
+void hosts_sync_add_remove_failure(void** state);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif // __HOSTS_MANAGER_TEST_SETUP_H__
+#endif // __HOSTS_TEST_SYNC_H__

@@ -59,19 +59,24 @@
 ** POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
-#if !defined(__GMAP_ETH_DEV_TEST_UTIL_H__)
-#define __GMAP_ETH_DEV_TEST_UTIL_H__
 
-#include <amxc/amxc.h>
+#if !defined(__MOD_DUMMY_H__)
+#define __MOD_DUMMY_H__
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-void test_util_handle_events();
+#include <amxc/amxc_macros.h>
+#include <amxc/amxc.h>
+#include <amxm/amxm.h>
+
+// module names
+#define MOD_SCHEDULER_CTRL "scheduler-ctrl"
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif
+#endif // __MOD_DUMMY_H__

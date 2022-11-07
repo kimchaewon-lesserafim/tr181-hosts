@@ -60,21 +60,20 @@
 **
 ****************************************************************************/
 
-#if !defined(__GMAP_ETH_DEV_TEST_START_STOP_H__)
-#define __GMAP_ETH_DEV_TEST_START_STOP_H__
+#if !defined(__HOSTS_TEST_START_STOP_H__)
+#define __HOSTS_TEST_START_STOP_H__
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+int test_setup(void** state);
+int test_teardown(void** state);
 
-#include "../common/test-setup.h"
-void hosts_manager_init_success(UNUSED void** state);
-void hosts_manager_init_failure(UNUSED void** state);
-void hosts_manager_add_remove_success(UNUSED void** state);
-void hosts_manager_add_remove_failure(UNUSED void** state);
+void hosts_manager_init_success(void** state);
+void hosts_manager_init_failure(void** state);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif // __GMAP_ETH_DEV_TEST_START_STOP_H__
+#endif // __HOSTS_TEST_START_STOP_H__

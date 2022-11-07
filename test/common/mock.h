@@ -71,6 +71,11 @@ extern "C" {
 #include <amxb/amxb_be.h>
 #include <amxo/amxo.h>
 
+#include <amxc/amxc_macros.h>
+#include <amxd/amxd_dm.h>
+#include <amxb/amxb_register.h>
+#include <amxb/amxb_connect.h>
+
 #include <gmap/gmap.h>
 #include <linux/netlink.h>
 #include <stdint.h>
@@ -86,7 +91,7 @@ extern "C" {
 // dummy backend functions
 int test_register_dummy_be(void);
 int test_unregister_dummy_be(void);
-void connection_read(UNUSED int fd, UNUSED void* priv);
+void connection_read(int fd, void* priv);
 
 int _dummy_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 
@@ -112,7 +117,10 @@ typedef struct {
 gmap_query_t* __wrap_gmap_query_open_ext(const char* expression, const char* name,
                                          gmap_query_cb_t fn, void* user_data);
 void __wrap_gmap_query_close(gmap_query_t* query);
-amxb_bus_ctx_t* __wrap_amxb_be_who_has(UNUSED const char* object_path);
+amxb_bus_ctx_t* __wrap_amxb_be_who_has(const char* object_path);
+
+
+int __wrap_system(const char* __command);
 
 
 #ifdef __cplusplus

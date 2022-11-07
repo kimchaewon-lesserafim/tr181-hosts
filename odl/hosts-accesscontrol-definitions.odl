@@ -1,0 +1,176 @@
+%define {
+    select Hosts {
+        /**
+         * Hosts.AccessControl from TR-181 datamodel 2.11
+         *
+         * @version 1.0
+         */
+        %persistent object AccessControl[] {
+
+            /**
+             * The number of entries in the AccessControl table.
+             *
+             */
+            counted with AccessControlNumberOfEntries;
+            
+            /**
+             * Alias for the instance
+             *
+             * @version 1.0
+             * type: string(64)
+             */
+            %persistent %unique %key string Alias {
+                on action validate call check_maximum_length 64;
+            }
+
+            /**
+             * Unique physical identifier of the host. For many layer 2 technologies this is typically a MAC address.
+             * 
+             * @version 1.0
+             */
+            %persistent %unique string PhysAddress{
+                userflags %upc;
+                on action validate call check_maximum_length 64;
+                on action validate call is_valid_macaddr;
+            }
+            /**
+             * Any user defined name for the device.
+             *
+             * @version 1.0
+             */
+            string HostName{
+                on action validate call check_maximum_length 256;
+            }
+            /**
+             * Enables or disables this AccessControl entry.
+             *
+             * @version 1.0
+             */
+            %persistent bool Enable = false{
+                userflags %upc;
+            }
+
+            /**
+             * Shows the last know Access of this AccessControl entry.
+             *
+             * @version 1.0
+             */
+            %protected bool CurrectAccess = true;
+
+            /**
+             * .
+             *
+             * @version 1.0
+             */
+            %protected string StartCommand;
+
+            /**
+             * .
+             *
+             * @version 1.0
+             */
+            %protected string EndCommand;
+
+            /**
+             * Allows or denies access for a device.
+             * If AccessPolicy is set to "Allow", device access is allowed based on the Schedule objects.
+             * Access is enabled if there is no Schedule object defined.
+             * If AccessPolicy is set to "Deny", defined Schedule objects are ignored and no access is allowed for the device. 
+             * Enumeration of:
+             *     - Allow
+             *     - Deny
+             *
+             * @version 1.0
+             */
+            %persistent string AccessPolicy = "Deny"{
+                userflags %upc;
+                on action validate call check_enum
+                    ["Allow", "Deny"];
+            }
+            %persistent object Schedule[] {
+                /**
+                 * The number of entries in the Schedule table.
+                 */
+                counted with ScheduleNumberOfEntries;
+                on action validate call check_schedule_overlap;
+                
+                /**
+                 * Alias for the instance
+                 *
+                 * @version 1.0
+                 * type: string(64)
+                 */
+                %persistent %unique %key string Alias {
+                    on action validate call check_maximum_length 64;
+                }
+
+                /**
+                 * Enables or disables this Schedule entry.
+                 *
+                 * @version 1.0
+                 */
+                %persistent bool Enable = false{
+                    userflags %upc;
+                }
+
+                /**
+                 * Comma-separated list of strings, the days for which access is enabled.
+                 * NOTE: Today we only support 1 value here.
+                 * @version 1.0
+                 */
+                %persistent string Day = "Monday"{
+                    userflags %upc;
+                    on action validate call check_enum
+                        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+                }
+                /**
+                 * Start time of the enable schedule in hh:mm format. [hh] refers to a zero-padded hour between 00 and 23. [mm] refers to a zero-padded minute between 00 and 59.
+                 * Start time is in local time zone. Possible patterns:
+                 *     <Empty> (an empty string)
+                 *     ([01][0-9]|2[0-3]):[0-5][0-9]
+                 * 
+                 * @version 1.0
+                 */
+                %persistent string StartTime{
+                    userflags %upc;
+                    on action validate call check_maximum_length 5;
+                    on action validate call matches_regexp "^$|^([01][0-9]|2[0-3]):[0-5][0-9]$";
+                }
+                /**
+                 * The duration, in seconds, which the access is enabled.
+                 * If the StartTime is not defined, duration is the total time access is allowed during a calendar day.
+                 * If a StartTime is defined, access is allowed for the Duration period starting from StartTime.
+                 *
+                 * @version 1.0
+                 */
+                %persistent uint32 Duration{
+                    on action validate call check_duration_in_day;
+                    userflags %upc;
+                }
+            }
+        }
+    }
+}
+
+
+
+%populate {
+    // Schedule events
+    on event "dm:object-changed" call ac_event_ac_changed
+        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$"';
+
+    on event "dm:instance-added" call ac_event_ac_added
+        filter 'path matches "^Hosts\.AccessControl\.$"';
+
+    on event "dm:instance-removed" call ac_event_ac_removed
+        filter 'path matches "^Hosts\.AccessControl\.$"';
+
+    on event "dm:object-changed" call ac_event_schedule_changed
+        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.Schedule\.[0-9]+\.$"';
+
+    on event "dm:instance-added" call ac_event_schedule_added
+        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.Schedule\.$"';
+
+    on event "dm:instance-removed" call ac_event_schedule_removed
+        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.Schedule\.$"';
+}

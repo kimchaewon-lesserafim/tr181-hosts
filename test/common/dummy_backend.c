@@ -63,30 +63,12 @@
 
 #include "mock.h"
 #include <amxc/amxc_macros.h>
-#include "test-setup.h"
 
 static amxp_signal_mngr_t* dummy_sigmngr = NULL;
 typedef struct _dummy_ctx {
     int fd;
     amxc_htable_t subscriptions;
 } dummy_ctx_t;
-
-static void amxb_dummy_send_notification(const char* const sig_name,
-                                         const amxc_var_t* const data,
-                                         void* const priv) {
-    amxc_var_t notification;
-    amxc_htable_it_t* it = (amxc_htable_it_t*) priv;
-    amxc_var_init(&notification);
-    amxc_var_set_type(&notification, AMXC_VAR_ID_HTABLE);
-
-    amxc_var_copy(&notification, data);
-    amxc_var_add_key(cstring_t, &notification, "notification", sig_name);
-
-    amxp_sigmngr_emit_signal(dummy_sigmngr, amxc_htable_it_get_key(it), &notification);
-
-    amxc_var_clean(&notification);
-}
-
 
 static void amxb_dummy_free_subscription(UNUSED const char* key, amxc_htable_it_t* it) {
     free(it);
@@ -125,45 +107,6 @@ static int amxb_dummy_register(UNUSED void* const ctx,
     return 0;
 }
 
-static int amxb_dummy_subscribe(void* const ctx,
-                                const char* object) {
-
-    dummy_ctx_t* d = (dummy_ctx_t*) ctx;
-
-    int retval = 0;
-    amxc_string_t expression;
-    amxc_htable_it_t* it = NULL;
-
-    amxc_string_init(&expression, 0);
-
-    when_failed(retval, exit);
-
-    it = (amxc_htable_it_t*) calloc(1, sizeof(amxc_htable_it_t));
-    amxc_htable_insert(&d->subscriptions, object, it);
-    amxc_string_appendf(&expression, "path starts with \"%s.\"", object);
-    amxp_slot_connect_filtered(&get_dummy_dm()->sigmngr,
-                               ".*",
-                               amxc_string_get(&expression, 0),
-                               amxb_dummy_send_notification,
-                               it);
-
-exit:
-    amxc_string_clean(&expression);
-    return retval;
-}
-
-static int amxb_dummy_unsubscribe(void* const ctx,
-                                  const char* object) {
-    dummy_ctx_t* d = (dummy_ctx_t*) ctx;
-
-    amxc_htable_it_t* it = amxc_htable_get(&d->subscriptions, object);
-    if(it != NULL) {
-        amxp_slot_disconnect_with_priv(&get_dummy_dm()->sigmngr, amxb_dummy_send_notification, it);
-    }
-    amxc_htable_it_clean(it, amxb_dummy_free_subscription);
-
-    return 0;
-}
 
 static amxb_be_funcs_t amxb_dummy_impl = {
     .connect = amxb_dummy_connect,
@@ -174,8 +117,8 @@ static amxb_be_funcs_t amxb_dummy_impl = {
     .async_invoke = NULL,
     .wait_request = NULL,
     .close_request = NULL,
-    .subscribe = amxb_dummy_subscribe,
-    .unsubscribe = amxb_dummy_unsubscribe,
+    .subscribe = NULL,
+    .unsubscribe = NULL,
     .free = amxb_dummy_free,
     .register_dm = amxb_dummy_register,
     .name = "dummy",

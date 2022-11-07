@@ -69,6 +69,7 @@
 #include <amxb/amxb_types.h>
 #include <linux/netlink.h>
 #include <unistd.h>
+#include <stdio.h>
 
 #include "mock.h"
 

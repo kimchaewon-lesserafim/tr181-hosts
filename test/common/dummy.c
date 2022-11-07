@@ -74,7 +74,6 @@
 
 #include <amxo/amxo.h>
 
-#include "test-util.h"
 #include "mock.h"
 
 #define UNUSED __attribute__((unused))

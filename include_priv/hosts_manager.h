@@ -70,12 +70,11 @@ extern "C" {
 #include <amxc/amxc.h>
 #include <amxp/amxp_signal.h>
 #include <amxd/amxd_types.h>
+#include <amxd/amxd_action.h>
 #include <amxo/amxo.h>
 #include <amxp/amxp_slot.h>
 #include <amxb/amxb.h>
 #include <debug/sahtrace.h>
-
-#define ME "hosts-mngr"
 
 
 int _hosts_manager_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);

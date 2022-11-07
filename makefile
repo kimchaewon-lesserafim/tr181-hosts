@@ -20,9 +20,11 @@ endef
 
 # targets
 all:
+	$(MAKE) -C mod-scheduler-crontab/src all
 	$(MAKE) -C src all
 
 clean:
+	$(MAKE) -C mod-scheduler-crontab/src clean
 	$(MAKE) -C src clean
 	$(MAKE) -C test clean
 	$(MAKE) -C doc clean
@@ -31,8 +33,11 @@ install: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-manager-definitions.odl
 	$(INSTALL) -d -m 0755 $(DEST)//etc/amx/$(COMPONENT)/$(COMPONENT)_defaults
 	$(INSTALL) -D -p -m 0644 odl/defaults.d/* $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_defaults/
-	$(INSTALL) -D -p -m 0755 odl/hosts-manager.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-manager.odl
+	$(INSTALL) -D -p -m 0644 odl/hosts-manager.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-manager.odl
+	$(INSTALL) -D -p -m 0644 odl/hosts-accesscontrol-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl
+	$(INSTALL) -D -p -m 0644 odl/hosts-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-definitions.odl
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
+	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-scheduler-crontab.so $(DEST)/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-crontab.so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(DEST)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(DEST)$(INITDIR)/$(COMPONENT)
 	ln -sfr $(DEST)/usr/bin/amxrt $(DEST)$(BINDIR)/$(COMPONENT)
@@ -41,8 +46,11 @@ package: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-manager-definitions.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)//etc/amx/$(COMPONENT)/$(COMPONENT)_defaults
 	$(INSTALL) -D -p -m 0644 odl/defaults.d/* $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_defaults/
-	$(INSTALL) -D -p -m 0755 odl/hosts-manager.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-manager.odl
+	$(INSTALL) -D -p -m 0644 odl/hosts-manager.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-manager.odl
+	$(INSTALL) -D -p -m 0644 odl/hosts-accesscontrol-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl
+	$(INSTALL) -D -p -m 0644 odl/hosts-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-definitions.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)
+	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-scheduler-crontab.so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-crontab.so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(PKGDIR)$(INITDIR)/$(COMPONENT)
 	cd $(PKGDIR) && $(TAR) -czvf ../$(COMPONENT)-$(VERSION).tar.gz .
@@ -57,6 +65,8 @@ doc:
 
 	$(eval ODLFILES += odl/hosts-manager-definitions.odl)
 	$(eval ODLFILES += odl/hosts-manager.odl)
+	$(eval ODLFILES += odl/hosts-accesscontrol-definitions.odl)
+	$(eval ODLFILES += odl/hosts-definitions.odl)
 
 	mkdir -p output/xml
 	mkdir -p output/html
@@ -68,5 +78,7 @@ doc:
 test:
 	$(MAKE) -C test run
 	$(MAKE) -C test coverage
+	$(MAKE) -C mod-scheduler-crontab/test run
+	$(MAKE) -C mod-scheduler-crontab/test coverage
 
 .PHONY: all clean changelog install package doc test

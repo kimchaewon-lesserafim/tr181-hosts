@@ -66,6 +66,7 @@
 #include <string.h>
 #include <stdio.h>
 
+#define ME "hosts-sync"
 
 typedef struct hosts_sync_info {
     amxc_string_t* path;
@@ -289,7 +290,7 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxs_sync_ctx_add_new_param(ctx, "InterfaceName", "Layer1Interface", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_layer1, NULL);
 }
 
-int hosts_init(amxd_dm_t* dm, amxo_parser_t* parser) {
+int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     int rv = -1;
     hosts_gmap_handles.ctx = NULL;
 
@@ -311,9 +312,10 @@ exit:
     return rv;
 }
 
-void hosts_cleanup(void) {
+int hosts_sync_cleanup(void) {
     gmap_query_close(query);
     amxc_llist_clean(&sync_info, delete_item);
+    return 0;
 }
 
 int hosts_query_cb(const cstring_t key, gmap_query_action_t action) {
@@ -389,7 +391,7 @@ exit:
 
 int hosts_destroy_object_sync(const cstring_t path) {
     hosts_sync_info_t* info = hosts_get_sync_info(path);
-    if(info) {
+    if(info != NULL) {
         amxc_llist_it_clean(&info->it, delete_item);
         return 0;
     }

@@ -6,13 +6,40 @@
     import-dbg = false;
 
     definition_file = "${name}-definitions.odl";
-    save_file = "${rw_data_path/${name}/${name}/${name}.odl";
+    save_file = "${rw_data_path}/${name}/${name}/${name}.odl";
 
+    // Use ODL persistent storage
+    storage-path = "${rw_data_path}/${name}/";
+    %global odl = {
+        load-dm-events = true,
+        dm-load = true,
+        dm-save = true,
+        dm-save-on-changed = true,
+        dm-save-delay = 1000,
+        dm-defaults = "${name}_defaults/",
+        directory = "${storage-path}/odl"
+    };
+
+    hosts-manager = {
+        mod-dir = "/usr/lib/amx/hosts-manager/modules"
+    };
+
+    // SAHTRACE
     sahtrace = {
         type = "syslog",
         level = 200
     };
-    trace-zones = { hosts-mngr = 200};
+    trace-zones = { 
+        hosts-mngr = 200,
+        hosts-sync = 200,
+        hosts-scheduler = 200,
+        hosts-accescontrol = 200,
+        scheduler-cron = 200
+    };
+    // PCM
+    pcm_svc_config = {
+        "Objects" = "Hosts"
+    };
 
     import-dirs = [
         ".",
@@ -27,6 +54,7 @@ import "${name}.so" as "${name}";
 import "mod-dmext.so";
 
 requires "Devices.";
+include "mod_pcm_svc.odl";
 
 #include "mod_sahtrace.odl";
 include "${definition_file}";

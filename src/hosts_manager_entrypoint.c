@@ -60,6 +60,9 @@
 
 #include "hosts_manager.h"
 #include "hosts_sync.h"
+#include "hosts_scheduler.h"
+
+#define ME "hosts-mngr"
 
 static amxd_dm_t* hosts_dm = NULL;
 
@@ -76,12 +79,14 @@ int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
     switch(reason) {
     case AMXO_START:
         hosts_dm = dm;
-        rv = hosts_init(dm, parser);
+        rv = hosts_sync_init(dm, parser);
         when_failed_trace(rv, exit, ERROR, "Problem with hosts init");
+        hosts_scheduler_init(dm, parser);
         SAH_TRACEZ_INFO(ME, "Hosts manager Synced");
         break;
     case AMXO_STOP:
-        hosts_cleanup();
+        hosts_scheduler_clean();
+        hosts_sync_cleanup();
         SAH_TRACEZ_INFO(ME, "Hosts manager Stopped");
         break;
     }

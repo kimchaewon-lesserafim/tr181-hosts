@@ -89,8 +89,8 @@ extern "C" {
 #include <debug/sahtrace.h>
 #include <debug/sahtrace_macros.h>
 
-int hosts_init(amxd_dm_t* dm, amxo_parser_t* parser);
-void hosts_cleanup(void);
+int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser);
+int hosts_sync_cleanup(void);
 
 int hosts_query_cb(const char* key, gmap_query_action_t action);
 

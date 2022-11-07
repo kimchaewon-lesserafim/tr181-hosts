@@ -1,207 +1,40 @@
-/**
- * Device.Hosts from TR-181 datamodel 2.12
- *
- * @version 1.0
- */
-
 %define {
     %persistent object Hosts {
-      	/**
-       	 * This object provides information about each of the hosts on the LAN, 
-       	 * including those whose IP address was allocated by the CPE using DHCP as well as hosts with statically allocated IP addresses. 
-       	 * It can also include non-IP hosts.
-	 *
-	 * @version 1.0
-       	 */
 
-	/**
-	 * At most one entry in this table can exist with a given value for Alias, 
-	 * or with a given value for PhysAddress. The non-functional key parameter Alias is immutable and therefore MUST NOT change
-	 *  once it's been assigned.
-	 *
-	 * * @version 1.0
-	 */
-	object Host[] {
+        /**
+        * Only Scheduler modules that are added to this comma seperated list can be configured
+        * in the Controller parameter under the bridge.
+        * The name used should be the name of the so file without the extension.
+        *
+        * @version 1.0
+        */
+        %protected csv_string SupportedSchedulerControllers = "mod-scheduler-crontab";
 
-     	/**
-       	 * The number of entries in the Host table.
-       	 */
-		counted with HostNumberOfEntries;
-		
-		/**
-		 * A non-volatile unique key used to reference this instance. It provides a mechanism for a Controller to label this instance for future reference. 
-		 * The following mandatory constraint MUST be enforced:
-		 * The value MUST NOT be empty.
-		 */
-		%protected %unique %key string DeviceReference {
-			on action validate call check_maximum_length 64;
-            on action validate call check_minimum_length 1;
+        /**
+        * Configures the module that should be used to apply this Hosts configuration 
+        * can only be one of the supported controllers configured in Hosts.SupportedSchedulerControllers
+        *
+        * @version 1.0
+        */
+        %persistent %protected string SchedulerController = "mod-scheduler-crontab" {
+            on action validate call check_is_empty_or_in "Hosts.SupportedSchedulerControllers";
         }
 
-		/**
-		 * Unique physical identifier of the host. For many layer 2 technologies this is typically a MAC address.
-		 * 
-		 * @version 1.0
-		 */
-		%read-only string PhysAddress {
-			on action validate call check_maximum_length 64;
-        }
-
-		/**
-		 * [IPAddress] Current IP Address of the host. An empty string if no address is available.
-		 *
-		 * If more than one IP address for this host is known, the CPE will choose a primary address. 
-		 * All known IP addresses can be listed in the IPv4Address and IPv6Address tables.
-		 *
-		 * @version 1.0
-		 */
-		%read-only string IPAddress  {
-			on action validate call check_maximum_length 45;
-        }
-
-		/**
-		 * Comma-separated list (up to 2 items) of strings. Each list item MUST be the Path Name of a row in the DHCPv4.Server.Pool.{i}.Client 
-		 * or DHCPv6.Server.Pool.{i}.Client tables. If the referenced object is deleted, the corresponding item MUST be removed from the list. 
-		 * Each list item is the DHCPv4 or DHCPv6 server's client entry that corresponds to the host.
-		 *
-		 * @version 1.0
-		 */
-		%read-only csv_string DHCPClient;
-
-		/**
-		 * The value MUST the path name of the AssociatedDevice (or equivalent)
-		 * table row that models the host, or an empty string if there is no such table.
-		 * 
-		 * @version 1.0
-		 */
-		%read-only string AssociatedDevice {
-			on action validate call check_maximum_length 256;
-        }
-
-		/**
-		 * The value MUST be the path name of a row in a layer 1 interface table. If the layer 1 device isn’t known,
-		 * then Layer1Interface will be an empty string.
-		 *
-		 * @version 1.0
-		 */
-		%read-only string Layer1Interface {
-			on action validate call check_maximum_length 256;
-        }
-
-		/**
-		 * The value MUST be the Path Name of a row in the IP.Interface table. If the referenced object is deleted,
-		 * the parameter value MUST be set to an empty string. 
-		 * If the entry represents a non-IP device, then Layer3Interface will be an empty string.
-		 *
-		 * @version 1.0
-		 */
-		%read-only string Layer3Interface {
-			on action validate call check_maximum_length 256;
-        }
-
-		/**
-		 * Type of physical interface through which this host is connected. Enumeration of:
-		 * - Ethernet
-		 * - G.hn
-		 * - HPNA
-		 * - HomePlug
-		 * - MoCA
-		 * - UPA
-		 * - Wi-Fi
-		 * - Other
-		 * 
-		 * @version 1.0
-		 */
-		%read-only string InterfaceType = "Other" {
-			on action validate call check_enum
-				["Ethernet", "Ghn", "HPNA", "HomePlug", "MoCA", "UPA", "Wi-Fi", "Other"];
-        }
-
-		/**
-		 * The device's host name or an empty string if unknown.
-		 *
-		 * @version 1.0
-		 */
-		%read-only string HostName {
-			on action validate call check_maximum_length 256;
-        }
-		/**
-		 * Whether or not the host is currently present on the LAN. The method of presence detection is a local matter to the CPE.
-		 * 
-		 * The ability to list inactive hosts is OPTIONAL. If the CPE includes inactive hosts in this table, 
-		 * Active MUST be set to false for each inactive host. The length of time an inactive host remains listed in this table
-		 * is a local matter to the CPE.
-		 *
-		 * Entries in Device.Hosts.Host SHOULD NOT be removed when they become inactive if there are WANStats statistics collected
-		 *  for the entry in the past seven days.
-		 *
-		 * @version 1.0
-		 */
-		%read-only bool Active;
-
-		/**
-		 * The datetime when Active last changed from true to false or from false to true. 
-		 * The initial detection of a host SHOULD be treated as a transition from false to true, showing the datetime when the host was first detected.
-		 *
-		 * The ability to list inactive hosts is OPTIONAL. The length of time an inactive host remains listed in this table is a local matter to the CPE.
-		 *
-		 * Entries in Device.Hosts.Host SHOULD NOT be removed when they become inactive if there are WANStats statistics 
-		 * collected for the entry in the past seven days.
-		 *
-		 * @version 1.0
-		 */
-		%read-only datetime ActiveLastChange;
-
-		/**
-		 * The host's known IPv4 addresses. This includes any addresses assigned via DHCP, which can also be accessed 
-		 * via the DHCPClient reference.
-		 * At most one entry in this table can exist with a given value for IPAddress.
-		 *
-		 * @version 1.0
-		 */
-		object IPv4Address[] {
-
-			counted with IPv4AddressNumberOfEntries;
-
-			/**
-			 *[IPv4Address] IPv4 address.
-			 *
-			 * @version 1.0
-			 */
-			%read-only string IPAddress {
-				on action validate call check_maximum_length 15;
-      	  	}
-		}
-
-		/**
-		 * The host's known IPv6 addresses. This includes any addresses assigned via DHCP, which can also be accessed 
-		 * via the DHCPClient reference.
-		 * At most one entry in this table can exist with a given value for IPAddress.
-		 */
-		object IPv6Address[] {
-
-			counted with IPv6AddressNumberOfEntries;
-
-			/**
-			 *[IPv4Address] IPv4 address.
-			 *
-			 * @version 1.0
-			 */
-			%read-only string IPAddress {
-				on action validate call check_maximum_length 45;
-        	}
-		}
-
-		/**
-		 * These count bytes or packets at the IP layer sent to the WAN, or received from the WAN.
-		 *
-		 * @version 1.0
-		 */
-		object WANStats;
-		}
-
+        /**
+         * global functions
+         */
+         
+        bool scheduleAccesControl(%mandatory string PhysAddress, string HostName, %mandatory bool Active, %mandatory string AccessPolicy);
+        bool removeAccesControl(%mandatory string PhysAddress);
+        
+        bool addscheduleAccesControl(%mandatory string PhysAddress, string HostName, %mandatory bool Active, %mandatory string AccessPolicy, %mandatory string Day, %mandatory string StartTime, uint32 Duration);
+        bool removeScheduleAccesControl(%mandatory string PhysAddress, %mandatory string Day, %mandatory string StartTime, uint32 Duration);
+         
+        bool blockHost(%mandatory string PhysAddress);
+        bool allowHost(%mandatory string PhysAddress);
     }
-
 }
 
 
+include "hosts-accesscontrol-definitions.odl";
+include "hosts-definitions.odl";

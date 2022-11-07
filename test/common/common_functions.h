@@ -60,81 +60,27 @@
 **
 ****************************************************************************/
 
-#include <stdio.h>
+#ifndef __COMMON_FUNCTIONS_H__
+#define __COMMON_FUNCTIONS_H__
 
-#include <setjmp.h>
-#include <cmocka.h>
-#include <debug/sahtrace.h>
+#include <amxc/amxc.h>
+#include <amxc/amxc_macros.h>
+#include <amxp/amxp.h>
+#include <amxd/amxd_dm.h>
+#include <amxo/amxo.h>
+#include <amxb/amxb_register.h>
+#include <amxb/amxb_be.h>
+#include <amxb/amxb_connect.h>
 
-#include "mock.h"
-#include "test-setup.h"
-#include "test-util.h"
+void test_handle_events(void);
 
+amxd_status_t _dummy_dmstats_func(amxd_object_t* object,
+                                  amxd_param_t* param,
+                                  amxd_action_t reason,
+                                  const amxc_var_t* const args,
+                                  amxc_var_t* const retval,
+                                  void* priv);
 
-#define DEVICE_TEST_ODL "../common/mock_devices_dm.odl"
-#define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
-#define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
+void resolver_add_all_functions(amxo_parser_t* parser);
 
-static amxd_dm_t dm;
-static amxo_parser_t parser;
-static amxb_bus_ctx_t* bus_ctx = NULL;
-static gmap_query_t query = {0};
-
-amxd_dm_t* get_dummy_dm(void) {
-    return &dm;
-}
-
-amxo_parser_t* get_dummy_parser(void) {
-    return &parser;
-}
-
-amxb_bus_ctx_t* get_dummy_bus_ctx(void) {
-    return bus_ctx;
-}
-
-
-int test_setup(UNUSED void** state) {
-    amxd_object_t* root_obj = NULL;
-    sahTraceOpen("test", TRACE_TYPE_STDERR);
-    sahTraceSetLevel(TRACE_LEVEL_ERROR);
-    sahTraceSetTimeFormat(TRACE_TIME_APP_SECONDS);
-
-    assert_int_equal(amxd_dm_init(&dm), amxd_status_ok);
-    assert_int_equal(amxo_parser_init(&parser), 0);
-
-    assert_int_equal(test_register_dummy_be(), 0);
-
-    root_obj = amxd_dm_get_root(&dm);
-    assert_non_null(root_obj);
-
-    assert_int_equal(amxo_parser_parse_file(&parser, DEVICE_TEST_ODL, root_obj), 0);
-    assert_int_equal(amxo_parser_parse_file(&parser, NETMODEL_TEST_ODL, root_obj), 0);
-    assert_int_equal(amxo_parser_parse_file(&parser, HOSTS_DEFINITION_ODL, root_obj), 0);
-
-    // Create dummy/fake bus connections
-    assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
-    amxo_connection_add(&parser, amxb_get_fd(bus_ctx), connection_read,
-                        "dummy:/tmp/dummy.sock", AMXO_BUS, bus_ctx);
-
-    // Register data model
-    amxb_register(bus_ctx, &dm);
-
-    _dummy_main(0, &dm, &parser);
-
-    test_util_handle_events();
-
-    return 0;
-}
-
-int test_teardown(UNUSED void** state) {
-    amxo_resolver_import_close_all();
-    _dummy_main(1, &dm, &parser);
-    amxd_dm_clean(&dm);
-    amxo_parser_clean(&parser);
-    test_unregister_dummy_be();
-    sahTraceClose();
-
-    bus_ctx = NULL;
-
-    return 0;
-}
+#endif // __COMMON_FUNCTIONS_H__

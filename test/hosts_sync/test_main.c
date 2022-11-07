@@ -60,27 +60,22 @@
 **
 ****************************************************************************/
 
-#include "test-util.h"
-
-#include <yajl/yajl_gen.h>
-
-#include <amxc/amxc.h>
-#include <amxp/amxp.h>
-
-#include <errno.h>
-#include <stdio.h>
-#include <fcntl.h>
-
-#include <stdarg.h>
 #include <setjmp.h>
-#include <unistd.h>
+#include <stdarg.h>
+#include <stddef.h>
 #include <cmocka.h>
 
-void test_util_handle_events() {
-    printf("Handling events ");
-    while(amxp_signal_read() == 0) {
-        printf(".");
-    }
-    printf("\n");
-    printf("\n");
+#include "../common/mock.h"
+
+#include "test_sync.h"
+
+
+int main(void) {
+    const struct CMUnitTest synctests[] = {
+        cmocka_unit_test_setup_teardown(hosts_sync_init_success, test_setup, test_teardown),
+        cmocka_unit_test_setup_teardown(hosts_sync_init_failure, test_setup, test_teardown),
+        cmocka_unit_test_setup_teardown(hosts_sync_add_remove_success, test_setup, test_teardown),
+        cmocka_unit_test_setup_teardown(hosts_sync_add_remove_failure, test_setup, test_teardown),
+    };
+    return cmocka_run_group_tests(synctests, NULL, NULL);
 }

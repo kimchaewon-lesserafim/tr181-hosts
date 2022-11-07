@@ -65,15 +65,64 @@
 #include <cmocka.h>
 #include "hosts_manager.h"
 #include "hosts_sync.h"
-#include <stdio.h>
 
-#include "../common/test-setup.h"
+#include "../common/mock.h"
+#include "../common/common_functions.h"
 #include "test_start_stop.h"
 
 static gmap_query_t query = {0};
+#define MOCK_TEST_ODL "mock_hosts.odl"
+
+#define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
+
+static amxd_dm_t dm;
+static amxo_parser_t parser;
+static amxb_bus_ctx_t* bus_ctx = NULL;
+
+int test_setup(UNUSED void** state) {
+    amxd_object_t* root_obj = NULL;
+    sahTraceOpen("test", TRACE_TYPE_STDERR);
+    sahTraceSetLevel(TRACE_LEVEL_ERROR);
+    sahTraceSetTimeFormat(TRACE_TIME_APP_SECONDS);
+
+    assert_int_equal(amxd_dm_init(&dm), amxd_status_ok);
+    assert_int_equal(amxo_parser_init(&parser), 0);
+
+    assert_int_equal(test_register_dummy_be(), 0);
+
+    root_obj = amxd_dm_get_root(&dm);
+    assert_non_null(root_obj);
+
+    assert_int_equal(amxo_parser_parse_file(&parser, HOSTS_DEFINITION_ODL, root_obj), 0);
+
+
+    // Create dummy/fake bus connections
+    assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
+    amxo_connection_add(&parser, amxb_get_fd(bus_ctx), connection_read,
+                        "dummy:/tmp/dummy.sock", AMXO_BUS, bus_ctx);
+
+    // Register data model
+    amxb_register(bus_ctx, &dm);
+
+    test_handle_events();
+
+    return 0;
+}
+
+int test_teardown(UNUSED void** state) {
+    amxo_resolver_import_close_all();
+    amxd_dm_clean(&dm);
+    amxo_parser_clean(&parser);
+    test_unregister_dummy_be();
+    sahTraceClose();
+
+    bus_ctx = NULL;
+
+    return 0;
+}
 
 void hosts_manager_init_success(void** state) {
-    amxb_bus_ctx_t* bus_ctx = get_dummy_bus_ctx();
+
     assert_ptr_not_equal(bus_ctx, NULL);
     will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
@@ -83,17 +132,19 @@ void hosts_manager_init_success(void** state) {
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
-    amxd_dm_t* dm = get_dummy_dm();
-    amxo_parser_t* parser = get_dummy_parser();
 
-    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
-    assert_ptr_equal(hosts_manager_get_dm(), dm);
-    assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
+    amxd_object_t* root_obj = amxd_dm_get_root(&dm);
+    assert_non_null(root_obj);
+
+    assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
+
+    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
+    assert_ptr_equal(hosts_manager_get_dm(), &dm);
+    assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
 }
 
 void hosts_manager_init_failure(void** state) {
 
-    amxb_bus_ctx_t* bus_ctx = get_dummy_bus_ctx();
     assert_ptr_not_equal(bus_ctx, NULL);
     will_return(__wrap_amxb_be_who_has, NULL);
     gmap_query_t query = {0};
@@ -101,68 +152,13 @@ void hosts_manager_init_failure(void** state) {
 
     amxd_object_t* interface = NULL;
 
-    amxd_dm_t* dm = get_dummy_dm();
-    amxo_parser_t* parser = get_dummy_parser();
 
-    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), -1);
+    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), -1);
 
     will_return(__wrap_amxb_be_who_has, bus_ctx);
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, NULL);
 
-    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), -1);
-
-}
-
-void hosts_manager_add_remove_success(void** state) {
-
-    amxb_bus_ctx_t* bus_ctx = get_dummy_bus_ctx();
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
-    gmap_query_t query = {0};
-    amxc_var_t* device = NULL;
-
-    amxd_object_t* interface = NULL;
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
-    will_return(__wrap_gmap_query_open_ext, &query);
-
-    expect_value(__wrap_gmap_query_close, query, &query);
-
-    amxd_dm_t* dm = get_dummy_dm();
-    amxo_parser_t* parser = get_dummy_parser();
-
-
-    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
-
-    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching), 0);
-    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching), 0);
-
-    assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
-
-}
-
-void hosts_manager_add_remove_failure(void** state) {
-
-    amxb_bus_ctx_t* bus_ctx = get_dummy_bus_ctx();
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
-    gmap_query_t query = {0};
-    amxc_var_t* device = NULL;
-    amxd_object_t* interface = NULL;
-
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
-    will_return(__wrap_gmap_query_open_ext, &query);
-
-    expect_value(__wrap_gmap_query_close, query, &query);
-
-    amxd_dm_t* dm = get_dummy_dm();
-    amxo_parser_t* parser = get_dummy_parser();
-
-    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
-
-    assert_int_equal(hosts_query_cb("ID-is-not-there", gmap_query_expression_start_matching), -1);
-    assert_int_equal(hosts_query_cb("ID-is-not-there", gmap_query_expression_stop_matching), -1);
-
-    assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), -1);
 
 }
