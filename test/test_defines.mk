@@ -28,6 +28,7 @@ WRAP_FUNC=-Wl,--wrap=
 
 MOCK_WRAP = gmap_query_open_ext \
             gmap_query_close \
-			amxb_be_who_has 
+			amxb_be_who_has  \
+			system 
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))

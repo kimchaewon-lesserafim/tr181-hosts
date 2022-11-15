@@ -92,3 +92,9 @@ amxb_bus_ctx_t* __wrap_amxb_be_who_has(UNUSED const char* object_path) {
     rv = (amxb_bus_ctx_t*) mock();
     return rv;
 }
+
+int __wrap_system(const char* __command) {
+    check_expected(__command);
+    printf("System CALL: %s \n", __command);
+    return mock();
+}

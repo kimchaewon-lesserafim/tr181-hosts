@@ -24,11 +24,11 @@
          * global functions
          */
          
-        bool scheduleAccesControl(%mandatory string PhysAddress, string HostName, %mandatory bool Active, %mandatory string AccessPolicy);
-        bool removeAccesControl(%mandatory string PhysAddress);
+        bool scheduleAccessControl(%mandatory string PhysAddress, string HostName, %mandatory bool Active, %mandatory string AccessPolicy);
+        bool removeAccessControl(%mandatory string PhysAddress);
         
-        bool addscheduleAccesControl(%mandatory string PhysAddress, string HostName, %mandatory bool Active, %mandatory string AccessPolicy, %mandatory string Day, %mandatory string StartTime, uint32 Duration);
-        bool removeScheduleAccesControl(%mandatory string PhysAddress, %mandatory string Day, %mandatory string StartTime, uint32 Duration);
+        bool addscheduleAccessControl(%mandatory string PhysAddress, string HostName, %mandatory bool Active, %mandatory string AccessPolicy, %mandatory string Day, %mandatory string StartTime, uint32 Duration);
+        bool removeScheduleAccessControl(%mandatory string PhysAddress, %mandatory string Day, %mandatory string StartTime, uint32 Duration);
          
         bool blockHost(%mandatory string PhysAddress);
         bool allowHost(%mandatory string PhysAddress);

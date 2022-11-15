@@ -61,23 +61,11 @@
 #include "hosts_manager.h"
 #include "hosts_scheduler.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <amxm/amxm.h>
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_object.h>
 #include <amxd/amxd_object_expression.h>
 #include <amxd/amxd_transaction.h>
-#include <amxp/amxp_signal.h>
-#include <amxp/amxp_slot.h>
-#include <amxp/amxp_expression.h>
-#include <amxb/amxb.h>
-
-#include <amxo/amxo.h>
-#include <amxo/amxo_mibs.h>
-#include <amxo/amxo_save.h>
-
 
 #include <debug/sahtrace_macros.h>
 

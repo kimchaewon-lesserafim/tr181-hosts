@@ -66,7 +66,7 @@
 #include <stdio.h>
 
 #include "hosts_manager.h"
-#include "dm_hosts_accescontrol.h"
+#include "dm_hosts_accesscontrol.h"
 #include "hosts_scheduler.h"
 
 #include "../common/mock.h"
@@ -94,13 +94,11 @@ amxd_status_t _dummy_dmstats_func(UNUSED amxd_object_t* object,
 }
 
 void resolver_add_all_functions(amxo_parser_t* parser) {
-    assert_int_equal(amxo_resolver_ftab_add(parser, "check_is_empty_or_in", AMXO_FUNC(_check_is_empty_or_in)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "check_schedule_overlap", AMXO_FUNC(_check_schedule_overlap)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "check_duration_in_day", AMXO_FUNC(_check_duration_in_day)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "scheduleAccesControl", AMXO_FUNC(_scheduleAccesControl)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "removeAccesControl", AMXO_FUNC(_removeAccesControl)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "addscheduleAccesControl", AMXO_FUNC(_addscheduleAccesControl)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "removeScheduleAccesControl", AMXO_FUNC(_removeScheduleAccesControl)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "check_schedule", AMXO_FUNC(_check_schedule)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "scheduleAccessControl", AMXO_FUNC(_scheduleAccessControl)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "removeAccessControl", AMXO_FUNC(_removeAccessControl)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "addscheduleAccessControl", AMXO_FUNC(_addscheduleAccessControl)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "removeScheduleAccessControl", AMXO_FUNC(_removeScheduleAccessControl)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "blockHost", AMXO_FUNC(_blockHost)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "allowHost", AMXO_FUNC(_allowHost)), 0);
 

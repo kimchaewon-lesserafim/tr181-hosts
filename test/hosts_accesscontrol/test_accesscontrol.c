@@ -64,7 +64,7 @@
 #include <unistd.h>
 #include <cmocka.h>
 #include "hosts_manager.h"
-#include "dm_hosts_accescontrol.h"
+#include "dm_hosts_accesscontrol.h"
 
 #include "../common/mock.h"
 #include "../common/common_functions.h"
@@ -84,6 +84,15 @@ int test_setup(UNUSED void** state) {
 
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, &query);
+
+    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:7D:01 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:02 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:01:02 -j DROP");
+    will_return(__wrap_system, 0);
 
     sahTraceOpen("test", TRACE_TYPE_STDERR);
     sahTraceSetLevel(TRACE_LEVEL_ERROR);
@@ -119,6 +128,8 @@ int test_setup(UNUSED void** state) {
 }
 
 int test_teardown(UNUSED void** state) {
+    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, 0);
     expect_value(__wrap_gmap_query_close, query, &query);
     amxo_resolver_import_close_all();
     assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
@@ -136,6 +147,11 @@ void hosts_block_allow_success(void** state) {
     amxc_var_t host;
     amxc_var_init(&host);
 
+    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "iptables -D FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
+    will_return(__wrap_system, 0);
+
     amxc_var_set_type(&host, AMXC_VAR_ID_HTABLE);
     amxc_var_add_key(cstring_t, &host, "PhysAddress", "80:E8:2C:2E:00:01");
 
@@ -149,6 +165,9 @@ void hosts_block_allow_success(void** state) {
 
 void hosts_ac_create_delete_accesscontrol(void** state) {
 
+    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
+    will_return(__wrap_system, 0);
+
     amxc_var_t accesscontrol;
     amxc_var_t* accesspolicy = NULL;
     amxd_object_t* accesscontrol_obj = NULL;
@@ -156,21 +175,21 @@ void hosts_ac_create_delete_accesscontrol(void** state) {
 
     amxc_var_set_type(&accesscontrol, AMXC_VAR_ID_HTABLE);
 //NO Parameters
-    assert_int_not_equal(_scheduleAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
-    assert_int_not_equal(_removeAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_not_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_not_equal(_removeAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
 
 //Incomplete Parameters
     amxc_var_add_key(cstring_t, &accesscontrol, "AccessPolicy", "Allow");
-    assert_int_not_equal(_scheduleAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_not_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
     amxc_var_add_key(bool, &accesscontrol, "Active", true);
-    assert_int_not_equal(_scheduleAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_not_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
 
     amxc_var_add_key(cstring_t, &accesscontrol, "PhysAddress", "80:E8:2C:2E:00:01");
 //Non exsiting Accesscontrol
-    assert_int_not_equal(_removeAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_not_equal(_removeAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
 
 //Add Accesscontrol
-    assert_int_equal(_scheduleAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
 
     test_handle_events();
 
@@ -182,24 +201,28 @@ void hosts_ac_create_delete_accesscontrol(void** state) {
 // NOT allowed to change AccessPolicy
     accesspolicy = GET_ARG(&accesscontrol, "AccessPolicy");
     amxc_var_set(cstring_t, accesspolicy, "Deny");
-    assert_int_not_equal(_scheduleAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
-    assert_int_equal(_removeAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_not_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_equal(_removeAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
 
     assert_null(amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress=='80:E8:2C:2E:00:01']"));
 
     test_handle_events();
 // Add +  remove Accesscontrol with Deny
-    assert_int_equal(_scheduleAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
     assert_non_null(amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress=='80:E8:2C:2E:00:01']"));
     test_handle_events();
-    assert_int_equal(_removeAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_equal(_removeAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
     test_handle_events();
-    assert_int_equal(_scheduleAccesControl(NULL, NULL, &accesscontrol, NULL), 0);
+    assert_int_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
 
     amxc_var_clean(&accesscontrol);
 
 }
 void hosts_ac_create_delete_schedules(void** state) {
+
+    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 15:E8:2C:2E:7D:06 -j DROP");
+    will_return(__wrap_system, 0);
+
 
     amxc_var_t schedule;
     amxc_var_t* data = NULL;
@@ -207,60 +230,60 @@ void hosts_ac_create_delete_schedules(void** state) {
 
     amxc_var_set_type(&schedule, AMXC_VAR_ID_HTABLE);
 // EMPTY args
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
-    assert_int_not_equal(_removeScheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
 // INCOMPLETE
     amxc_var_add_key(cstring_t, &schedule, "AccessPolicy", "Allow");
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_add_key(bool, &schedule, "Active", true);
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_add_key(cstring_t, &schedule, "Day", "Friday");
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_add_key(int32_t, &schedule, "Duration", 3360);
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_add_key(cstring_t, &schedule, "HostName", "DUMMY NAME");
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_add_key(cstring_t, &schedule, "StartTime", "22:59");
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_add_key(cstring_t, &schedule, "PhysAddress", "15:E8:2C:2E:7D:06");
 // non existing
-    assert_int_not_equal(_removeScheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 //Can Add schedule
-    assert_int_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
     test_handle_events();
 
 //Can remove schedule
-    assert_int_equal(_removeScheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
     test_handle_events();
 // Duplicate
-    assert_int_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
 //Remove with wrong data
     data = GET_ARG(&schedule, "PhysAddress");
     amxc_var_set(cstring_t, data, "Dummy");
-    assert_int_not_equal(_removeScheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_set(cstring_t, data, "15:E8:2C:2E:7D:06");
     data = GET_ARG(&schedule, "Day");
     amxc_var_set(cstring_t, data, "Dummy");
-    assert_int_not_equal(_removeScheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_set(cstring_t, data, "Friday");
     data = GET_ARG(&schedule, "StartTime");
     amxc_var_set(cstring_t, data, "12:00");
-    assert_int_not_equal(_removeScheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     amxc_var_set(cstring_t, data, "23:15");
     data = GET_ARG(&schedule, "Duration");
     amxc_var_set(int32_t, data, 3720);
-    assert_int_not_equal(_removeScheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
 //Schedule can be removed with entire accesscontroll
-    assert_int_equal(_removeAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_equal(_removeAccessControl(NULL, NULL, &schedule, NULL), 0);
 
 //Duration going to next day
-    assert_int_not_equal(_addscheduleAccesControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
     test_handle_events();
 
@@ -268,6 +291,9 @@ void hosts_ac_create_delete_schedules(void** state) {
 }
 
 void hosts_ac_transactions(void** state) {
+
+    expect_string(__wrap_system, __command, "iptables -D FORWARD_Hosts_Block -m mac --mac-source 15:00:20:0E:7D:06 -j DROP");
+    will_return(__wrap_system, 0);
 
     amxd_trans_t ac_trans;
     amxd_trans_init(&ac_trans);

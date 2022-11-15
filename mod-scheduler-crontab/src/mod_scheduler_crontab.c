@@ -146,7 +146,7 @@ static int calculate_daytime(amxc_string_t* day_str, amxc_string_t* strstart, in
         end->day = 0;
     }
 
-    SAH_TRACEZ_INFO(ME, "start: Day: %i, %i:%i - End: Day: %i, %i:%i", start->day, start->hour, start->minute, end->day, end->hour, end->minute);
+    SAH_TRACEZ_INFO(ME, "start: Day: %i, %02i:%02i - End: Day: %i, %02i:%02i", start->day, start->hour, start->minute, end->day, end->hour, end->minute);
 
     return 0;
 }

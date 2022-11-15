@@ -64,7 +64,6 @@
 #include <gmap/gmap.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdio.h>
 
 #define ME "hosts-sync"
 

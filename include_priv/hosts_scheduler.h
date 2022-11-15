@@ -72,10 +72,6 @@ extern "C"
 #include <amxp/amxp_slot.h>
 #include <amxp/amxp_expression.h>
 
-#include <amxd/amxd_dm.h>
-#include <amxd/amxd_object.h>
-#include <amxd/amxd_object_expression.h>
-
 int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser);
 int hosts_scheduler_clean(void);
 

@@ -59,48 +59,15 @@
 ****************************************************************************/
 
 #include "hosts_manager.h"
-#include "dm_hosts_accescontrol.h"
+#include "dm_hosts_accesscontrol.h"
+#include "hosts_accesscontroller.h"
 #include "hosts_scheduler.h"
 
 #include <gmap/gmap.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <amxd/amxd_dm.h>
-#include <amxd/amxd_object.h>
-#include <amxd/amxd_object_expression.h>
-#include <amxd/amxd_transaction.h>
-#include <amxp/amxp_signal.h>
-#include <amxp/amxp_slot.h>
-#include <amxp/amxp_expression.h>
-#include <amxb/amxb.h>
-
-#include <amxo/amxo.h>
-#include <amxo/amxo_mibs.h>
-#include <amxo/amxo_save.h>
-
-
-#include <amxd/amxd_transaction.h>
 #include <debug/sahtrace_macros.h>
 
-#define ME "hosts-accescontrol"
-
-static void Block(const cstring_t phy_address) {
-    amxd_object_t* ac_obj = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
-    when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
-    int rv = amxd_object_set_value(bool, ac_obj, "CurrectAccess", false);
-    SAH_TRACEZ_ERROR(ME, "_BlockHost PhysAddress: %s - %i!", phy_address, rv);
-exit:
-    return;
-}
-static void Allow(const cstring_t phy_address) {
-    amxd_object_t* ac_obj = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
-    when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
-    int rv = amxd_object_set_value(bool, ac_obj, "CurrectAccess", true);
-    SAH_TRACEZ_ERROR(ME, "_AllowHost PhysAddress: %s - %i!", phy_address, rv);
-exit:
-    return;
-}
+#define ME "hosts-dm-ac"
 
 static int day_string_to_number(amxc_string_t* day_str) {
     int day = 7;
@@ -120,6 +87,22 @@ static int day_string_to_number(amxc_string_t* day_str) {
         day = 0;
     }
     return day;
+}
+
+static int time_string_to_minutes(const cstring_t time_str) {
+    int minutes = 0;
+    int hours = 0;
+    int rv = -1;
+
+    when_str_empty(time_str, exit);
+
+    if(sscanf(time_str, "%d:%d", &hours, &minutes) != 2) {
+        SAH_TRACEZ_ERROR(ME, "Time found: %s.", time_str);
+    } else {
+        rv = (hours * 60) + minutes;
+    }
+exit:
+    return rv;
 }
 
 static int check_schedule_overlap(amxd_object_t* schedule, amxc_var_t* args) {
@@ -150,8 +133,10 @@ static int check_schedule_overlap(amxd_object_t* schedule, amxc_var_t* args) {
     new_duration = GET_INT32(args, "Duration");
 
     if(new_day_number == day_number) {
-        start = atoi(amxc_string_get(&starttime, 0)) * 60 + atoi(amxc_string_get(&starttime, 3));
-        new_start = atoi(amxc_string_get(&new_starttime, 0)) * 60 + atoi(amxc_string_get(&new_starttime, 3));
+        start = time_string_to_minutes(amxc_string_get(&starttime, 0));
+        when_false_trace((start >= 0), exit, ERROR, "Time is not formed as expected");
+        new_start = time_string_to_minutes(amxc_string_get(&new_starttime, 0));
+        when_false_trace((new_start >= 0), exit, ERROR, "Time is not formed as expected");
         if(duration == 0) {
             end = (24 * 60);
         } else {
@@ -167,6 +152,9 @@ static int check_schedule_overlap(amxd_object_t* schedule, amxc_var_t* args) {
             rv = 1;
         }
     }
+
+    SAH_TRACEZ_INFO(ME, "Time schedules: Day %i - %i & Time: %s - %s & Duration %i - %i", new_day_number, day_number, amxc_string_get(&new_starttime, 0), amxc_string_get(&starttime, 0), new_duration, duration);
+exit:
     amxc_string_clean(&day);
     amxc_string_clean(&starttime);
     amxc_string_clean(&new_starttime);
@@ -186,29 +174,26 @@ static int check_schedule_active(amxd_object_t* schedule, struct tm* now) {
     amxc_string_init(&day, 0);
     amxc_string_setf(&day, "%s", GET_CHAR(amxd_object_get_param_value(schedule, "Day"), NULL));
     day_number = day_string_to_number(&day);
-    start = atoi(starttime) * 60 + atoi(starttime);
+    start = time_string_to_minutes(starttime);
+    when_false_trace((start >= 0), exit, ERROR, "Time is not formed as expected");
 
     duration = amxd_object_get_value(int32_t, schedule, "Duration", NULL);
 
-    SAH_TRACEZ_INFO(ME, "Time now: day %i - %i:%i", now_day, now->tm_hour, now->tm_min);
-    SAH_TRACEZ_INFO(ME, "Time sched: day %i - %i:%i", day_number, atoi(starttime), atoi(starttime));
+    if(duration == 0) {
+        end = (24 * 60);
+    } else {
+        end = start + (duration / 60);
+    }
 
     if(now_day == day_number) {
-        if(duration == 0) {
-            end = (24 * 60);
-        } else {
-            end = start + (duration / 60);
-        }
-
         if(((start <= now_time) && (now_time <= end))) {
             rv = 1;
         }
     }
 
-    SAH_TRACEZ_INFO(ME, "start, end, now_time : %i - %i:%i", start, end, now_time);
-
+    SAH_TRACEZ_INFO(ME, "minutes since midnight: time-start, time-end, time-now : %i -> %i -- %i", start, end, now_time);
+exit:
     amxc_string_clean(&day);
-
     return rv;
 }
 
@@ -238,7 +223,8 @@ static int enforce_ac(const cstring_t phy_address) {
 
     if(false == amxd_object_get_value(bool, ac_obj, "Enable", NULL)) {
         if(false == amxd_object_get_value(bool, ac_obj, "CurrectAccess", NULL)) {
-            Allow(phy_address);
+            rv = hosts_accesscontroller_allow_host(phy_address);
+            when_failed_trace(rv, exit, ERROR, "Allow Host PhysAddress: %s - %i!", phy_address, rv);
         }
         goto exit;
     }
@@ -263,11 +249,13 @@ static int enforce_ac(const cstring_t phy_address) {
     switch(enforce) {
     case 1: // AccessPolicy = "DENY"  1 + CurrentAccess = "false" 0 + ScheduleActive = "false" 0
     case 4: // AccessPolicy = "ALLOW" 0 + CurrentAccess = "false" 0 + ScheduleActive = "true"  4
-        Allow(phy_address);
+        rv = hosts_accesscontroller_allow_host(phy_address);
+        when_failed_trace(rv, exit, ERROR, "Allow Host PhysAddress: %s - %i!", phy_address, rv);
         break;
     case 2: // AccessPolicy = "ALLOW" 0 + CurrentAccess = "true" 2 + ScheduleActive = "false" 0
     case 7: // AccessPolicy = "DENY"  1 + CurrentAccess = "true" 2 + ScheduleActive = "true"  4
-        Block(phy_address);
+        rv = hosts_accesscontroller_block_host(phy_address);
+        when_failed_trace(rv, exit, ERROR, "Block Host PhysAddress: %s - %i!", phy_address, rv);
         break;
     default:
         break;
@@ -337,19 +325,20 @@ static int set_ac_parameters(amxd_object_t* ac_obj, bool active, const cstring_t
 }
 
 static bool check_duration_limit(amxc_var_t* args) {
-    bool rv = false;
-    amxc_string_t starttime;
+    bool rv = true;
     int start = 0;
     int duration = GET_INT32(args, "Duration");
 
-    amxc_string_init(&starttime, 0);
-    amxc_string_setf(&starttime, "%s", GET_CHAR(args, "StartTime"));
-    start = atoi(amxc_string_get(&starttime, 0)) * 60 + atoi(amxc_string_get(&starttime, 3));
+    start = time_string_to_minutes(GET_CHAR(args, "StartTime"));
+    when_false_trace((start >= 0), exit, ERROR, "Time is not formed as expected");
 
-    if((start + duration / 60) <= (24 * 60)) {
-        rv = true;
+    if((start + duration / 60) > (24 * 60)) {
+        rv = false;
+        SAH_TRACEZ_ERROR(ME, "check_duration_limit NOK");
     }
-    amxc_string_clean(&starttime);
+
+    SAH_TRACEZ_INFO(ME, "check_duration_limit (1440) => start + duration: %i ", (start + duration / 60));
+exit:
     return rv;
 }
 static bool check_schedule_parameters(amxc_var_t* args) {
@@ -439,7 +428,7 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
 
     if((old_phy_address != NULL)) {
         if(!(amxd_object_get_value(bool, ac_obj, "CurrectAccess", NULL))) {
-            Allow(old_phy_address);
+            hosts_accesscontroller_allow_host(old_phy_address);
         }
         hosts_scheduler_remove_all_ac_schedules(old_phy_address);
     }
@@ -460,7 +449,7 @@ void _ac_event_ac_removed(UNUSED const cstring_t const event_name,
 
     hosts_scheduler_remove_all_ac_schedules(phy_address);
     if(!currect_access) {
-        Allow(phy_address);
+        hosts_accesscontroller_allow_host(phy_address);
     }
 }
 
@@ -519,6 +508,10 @@ void _ac_event_schedule_removed(UNUSED const cstring_t const event_name,
     amxc_var_t* schedule = NULL;
     amxd_object_t* temp_obj = amxd_dm_findf(hosts_manager_get_dm(), "%s.", GET_CHAR(event_data, "path"));
     amxd_object_t* ac_obj = amxd_object_findf(temp_obj, ".^");
+    if(ac_obj == NULL) {
+        SAH_TRACEZ_INFO(ME, "AccessControl has been removed");
+        return;
+    }
     const cstring_t phy_address = GET_CHAR(amxd_object_get_param_value(ac_obj, "PhysAddress"), NULL);
 
     schedule = GETP_ARG(event_data, "parameters");
@@ -527,86 +520,53 @@ void _ac_event_schedule_removed(UNUSED const cstring_t const event_name,
 }
 
 // Validation Function
-amxd_status_t _check_schedule_overlap(amxd_object_t* object,
-                                      UNUSED amxd_param_t* param,
-                                      UNUSED amxd_action_t reason,
-                                      UNUSED const amxc_var_t* const args,
-                                      UNUSED amxc_var_t* const retval,
-                                      UNUSED void* priv) {
+amxd_status_t _check_schedule(amxd_object_t* object,
+                              UNUSED amxd_param_t* param,
+                              UNUSED amxd_action_t reason,
+                              UNUSED const amxc_var_t* const args,
+                              UNUSED amxc_var_t* const retval,
+                              UNUSED void* priv) {
     amxd_status_t status = amxd_status_unknown_error;
     int rv = 0;
+    int schedule_index = 0;
+    int schedule_obj_index = 0;
+    bool schedule_obj_status = false;
+    bool duration_limit = false;
     amxd_object_t* temp_obj = NULL;
     amxc_var_t schedule;
-    amxc_string_t schedule_alias;
-    amxc_string_init(&schedule_alias, 0);
     amxc_var_init(&schedule);
 
     temp_obj = amxd_object_findf(object, ".^");
+    schedule_index = amxd_object_get_index(object);
     amxd_object_get_params(object, &schedule, amxd_dm_access_public);
-    amxc_string_setf(&schedule_alias, "%s", GET_CHAR(&schedule, "Alias"));
+
+    if(false == GET_BOOL(&schedule, "Enable")) {
+        status = amxd_status_ok;
+        goto exit;
+    }
+    rv = time_string_to_minutes(GET_CHAR(&schedule, "StartTime"));
+    when_false_trace((rv >= 0), exit, ERROR, "Time is not formed as expected");
 
     amxd_object_for_each(instance, it, temp_obj) {
-        amxd_object_t* scheduleobj = amxc_container_of(it, amxd_object_t, it);
-        if(0 == amxc_string_search(&schedule_alias, GET_CHAR(amxd_object_get_param_value(scheduleobj, "Alias"), NULL), 0)) {
-            break;
-        }
-        rv = check_schedule_overlap(scheduleobj, &schedule);
-        if(rv != 0) {
-            SAH_TRACEZ_INFO(ME, "OVERLAP DETECTED");
-            goto exit;
+        amxd_object_t* schedule_obj = amxc_container_of(it, amxd_object_t, it);
+
+        schedule_obj_status = amxd_object_get_value(bool, schedule_obj, "Enable", NULL);
+        schedule_obj_index = amxd_object_get_index(schedule_obj);
+
+        if((true == schedule_obj_status) && (schedule_obj_index != schedule_index)) {
+            SAH_TRACEZ_INFO(ME, "Checking overlap between %i and %i", schedule_obj_index, schedule_index);
+            rv = check_schedule_overlap(schedule_obj, &schedule);
+            when_failed_trace(rv, exit, ERROR, "Active overlap detected between %s and %s", GET_CHAR(&schedule, "Alias"), GET_CHAR(amxd_object_get_param_value(schedule_obj, "Alias"), NULL));
         }
     }
-    status = amxd_status_ok;
+
+    duration_limit = check_duration_limit(&schedule);
+    when_false_trace(duration_limit, exit, ERROR, "Duration limit is not allowed!");
+    when_true_status(duration_limit, exit, status = amxd_status_ok);
+
 exit:
-    amxc_string_clean(&schedule_alias);
     amxc_var_clean(&schedule);
     return status;
-}
-amxd_status_t _check_duration_in_day(amxd_object_t* object,
-                                     UNUSED amxd_param_t* param,
-                                     UNUSED amxd_action_t reason,
-                                     UNUSED const amxc_var_t* const args,
-                                     UNUSED amxc_var_t* const retval,
-                                     UNUSED void* priv) {
-    amxd_status_t status = amxd_status_unknown_error;
-    amxc_var_t schedule;
-    amxc_string_t starttime;
-    amxc_var_init(&schedule);
-    amxc_string_init(&starttime, 0);
-
-    amxd_object_get_params(object, &schedule, amxd_dm_access_public);
-
-    amxc_string_setf(&starttime, "%s", GET_CHAR(&schedule, "StartTime"));
-
-    if(amxc_string_search(&starttime, ":", 0) != 2) {
-        status = amxd_status_ok;
-    } else if(check_duration_limit(&schedule)) {
-        status = amxd_status_ok;
-    }
-
-    amxc_string_clean(&starttime);
-    amxc_var_clean(&schedule);
-    return status;
-}
-
-amxd_status_t _check_is_empty_or_in(amxd_object_t* object,
-                                    amxd_param_t* param,
-                                    amxd_action_t reason,
-                                    const amxc_var_t* const args,
-                                    amxc_var_t* const retval,
-                                    void* priv) {
-    amxd_status_t rv = amxd_status_unknown_error;
-
-    rv = amxd_action_param_check_is_in(object, param, reason, args, retval, priv);
-
-    if(rv != amxd_status_ok) {
-        const char* input = amxc_var_constcast(cstring_t, args);
-        if((input == NULL) || (*input == 0)) {
-            rv = amxd_status_ok;
-        }
-    }
-
-    return rv;
 }
 
 // Datamodel methods
@@ -614,8 +574,12 @@ amxd_status_t _blockHost(UNUSED amxd_object_t* object,
                          UNUSED amxd_function_t* func,
                          amxc_var_t* args,
                          UNUSED amxc_var_t* ret) {
+    int rv = 0;
     const cstring_t phy_address = GET_CHAR(args, "PhysAddress");
-    Block(phy_address);
+    when_str_empty(phy_address, exit);
+    rv = hosts_accesscontroller_block_host(phy_address);
+    SAH_TRACEZ_ERROR(ME, "_AllowHost PhysAddress: %s - %i!", phy_address, rv);
+exit:
     return 0;
 }
 
@@ -623,15 +587,19 @@ amxd_status_t _allowHost(UNUSED amxd_object_t* object,
                          UNUSED amxd_function_t* func,
                          amxc_var_t* args,
                          UNUSED amxc_var_t* ret) {
+    int rv = 0;
     const cstring_t phy_address = GET_CHAR(args, "PhysAddress");
-    Allow(phy_address);
+    when_str_empty(phy_address, exit);
+    rv = hosts_accesscontroller_allow_host(phy_address);
+    SAH_TRACEZ_ERROR(ME, "_AllowHost PhysAddress: %s - %i!", phy_address, rv);
+exit:
     return 0;
 }
 
-amxd_status_t _scheduleAccesControl(UNUSED amxd_object_t* object,
-                                    UNUSED amxd_function_t* func,
-                                    amxc_var_t* args,
-                                    UNUSED amxc_var_t* ret) {
+amxd_status_t _scheduleAccessControl(UNUSED amxd_object_t* object,
+                                     UNUSED amxd_function_t* func,
+                                     amxc_var_t* args,
+                                     UNUSED amxc_var_t* ret) {
     amxd_status_t amxdstatus = amxd_status_invalid_value;
     int rv = 0;
     amxd_object_t* ac_obj = NULL;
@@ -653,9 +621,9 @@ amxd_status_t _scheduleAccesControl(UNUSED amxd_object_t* object,
 
     if(ac_obj == NULL) {
         ac_obj = create_ac(phy_address);
-        when_null_trace(ac_obj, exit, ERROR, "can not add AccesControl Object - %i", amxdstatus);
+        when_null_trace(ac_obj, exit, ERROR, "can not add AccessControl Object - %i", amxdstatus);
         amxdstatus = amxd_object_set_value(cstring_t, ac_obj, "AccessPolicy", GET_CHAR(args, "AccessPolicy"));
-        when_failed_trace(amxdstatus, exit, ERROR, "can not add AccesControl AccessPolicy Parameter - %i", amxdstatus);
+        when_failed_trace(amxdstatus, exit, ERROR, "can not add AccessControl AccessPolicy Parameter - %i", amxdstatus);
     } else {
         searchresult = amxc_string_search(&requested_policy, GET_CHAR(amxd_object_get_param_value(ac_obj, "AccessPolicy"), NULL), 0);
         when_failed_trace(searchresult, exit, ERROR, "Policy is not the same");
@@ -673,10 +641,10 @@ exit:
     return amxdstatus;
 }
 
-amxd_status_t _removeAccesControl(UNUSED amxd_object_t* object,
-                                  UNUSED amxd_function_t* func,
-                                  amxc_var_t* args,
-                                  UNUSED amxc_var_t* ret) {
+amxd_status_t _removeAccessControl(UNUSED amxd_object_t* object,
+                                   UNUSED amxd_function_t* func,
+                                   amxc_var_t* args,
+                                   UNUSED amxc_var_t* ret) {
     amxd_status_t amxdstatus = amxd_status_invalid_arg;
     amxd_object_t* ac_obj = NULL;
     int index = 0;
@@ -700,17 +668,17 @@ exit:
     return amxdstatus;
 }
 
-amxd_status_t _addscheduleAccesControl(amxd_object_t* object,
-                                       amxd_function_t* func,
-                                       amxc_var_t* args,
-                                       amxc_var_t* ret) {
-    return _scheduleAccesControl(object, func, args, ret);
+amxd_status_t _addscheduleAccessControl(amxd_object_t* object,
+                                        amxd_function_t* func,
+                                        amxc_var_t* args,
+                                        amxc_var_t* ret) {
+    return _scheduleAccessControl(object, func, args, ret);
 }
 
-amxd_status_t _removeScheduleAccesControl(UNUSED amxd_object_t* object,
-                                          UNUSED amxd_function_t* func,
-                                          amxc_var_t* args,
-                                          UNUSED amxc_var_t* ret) {
+amxd_status_t _removeScheduleAccessControl(UNUSED amxd_object_t* object,
+                                           UNUSED amxd_function_t* func,
+                                           amxc_var_t* args,
+                                           UNUSED amxc_var_t* ret) {
     amxd_status_t amxdstatus = amxd_status_invalid_arg;
     amxd_object_t* ac_obj = NULL;
     amxd_object_t* temp_obj = NULL;

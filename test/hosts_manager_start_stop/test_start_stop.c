@@ -132,6 +132,10 @@ void hosts_manager_init_success(void** state) {
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
+    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, 0);
 
     amxd_object_t* root_obj = amxd_dm_get_root(&dm);
     assert_non_null(root_obj);
@@ -149,16 +153,41 @@ void hosts_manager_init_failure(void** state) {
     will_return(__wrap_amxb_be_who_has, NULL);
     gmap_query_t query = {0};
     amxc_var_t* device = NULL;
-
     amxd_object_t* interface = NULL;
 
-
+    // gmap-server not "running"
     assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), -1);
 
+    //hosts init failure
     will_return(__wrap_amxb_be_who_has, bus_ctx);
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, NULL);
-
     assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), -1);
 
+    //iptables command "failure" in init
+    assert_ptr_not_equal(bus_ctx, NULL);
+    will_return(__wrap_amxb_be_who_has, bus_ctx);
+    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, -1);
+    amxd_object_t* root_obj = amxd_dm_get_root(&dm);
+    assert_non_null(root_obj);
+    assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), -1);
+
+    //iptables command "failure" at clean-up
+    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, -1);
+    assert_ptr_not_equal(bus_ctx, NULL);
+    will_return(__wrap_amxb_be_who_has, bus_ctx);
+    assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
+    assert_ptr_equal(hosts_manager_get_dm(), &dm);
+    assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), -1);
 }

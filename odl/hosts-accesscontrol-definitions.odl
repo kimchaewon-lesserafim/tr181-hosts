@@ -92,7 +92,7 @@
                  * The number of entries in the Schedule table.
                  */
                 counted with ScheduleNumberOfEntries;
-                on action validate call check_schedule_overlap;
+                on action validate call check_schedule;
                 
                 /**
                  * Alias for the instance
@@ -144,7 +144,6 @@
                  * @version 1.0
                  */
                 %persistent uint32 Duration{
-                    on action validate call check_duration_in_day;
                     userflags %upc;
                 }
             }

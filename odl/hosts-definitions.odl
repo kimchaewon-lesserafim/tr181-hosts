@@ -67,11 +67,7 @@
              *
              * @version 1.0
              */
-            %read-only csv_string DHCPClient{
-                on action validate call check_is_object_ref;
-                on action write call set_object_ref;
-                on action destroy call destroy_object_ref;
-            }
+            %read-only csv_string DHCPClient;
 
             /**
              * The value MUST the path name of the AssociatedDevice (or equivalent)
@@ -81,9 +77,6 @@
              */
             %read-only string AssociatedDevice {
                 on action validate call check_maximum_length 256;
-                on action validate call check_is_object_ref;
-                on action write call set_object_ref;
-                on action destroy call destroy_object_ref;
             }
 
             /**
@@ -94,9 +87,6 @@
              */
             %read-only string Layer1Interface {
                 on action validate call check_maximum_length 256;
-                on action validate call check_is_object_ref;
-                on action write call set_object_ref;
-                on action destroy call destroy_object_ref;
             }
 
             /**
@@ -108,9 +98,6 @@
              */
             %read-only string Layer3Interface {
                 on action validate call check_maximum_length 256;
-                on action validate call check_is_object_ref;
-                on action write call set_object_ref;
-                on action destroy call destroy_object_ref;
             }
 
             /**

@@ -60,8 +60,8 @@
 **
 ****************************************************************************/
 
-#ifndef __DM_HOSTS_ACCESCONTROL_H__
-#define __DM_HOSTS_ACCESCONTROL_H__
+#ifndef __DM_HOSTS_ACCESSCONTROL_H__
+#define __DM_HOSTS_ACCESSCONTROL_H__
 
 #ifdef __cplusplus
 extern "C"
@@ -80,24 +80,24 @@ extern "C"
 #include <amxd/amxd_transaction.h>
 
 // Datamodel methods
-amxd_status_t _scheduleAccesControl(amxd_object_t* object,
-                                    amxd_function_t* func,
-                                    amxc_var_t* args,
-                                    amxc_var_t* ret);
-amxd_status_t _removeAccesControl(amxd_object_t* object,
-                                  amxd_function_t* func,
-                                  amxc_var_t* args,
-                                  amxc_var_t* ret);
+amxd_status_t _scheduleAccessControl(amxd_object_t* object,
+                                     amxd_function_t* func,
+                                     amxc_var_t* args,
+                                     amxc_var_t* ret);
+amxd_status_t _removeAccessControl(amxd_object_t* object,
+                                   amxd_function_t* func,
+                                   amxc_var_t* args,
+                                   amxc_var_t* ret);
 
-amxd_status_t _addscheduleAccesControl(amxd_object_t* object,
-                                       amxd_function_t* func,
-                                       amxc_var_t* args,
-                                       amxc_var_t* ret);
+amxd_status_t _addscheduleAccessControl(amxd_object_t* object,
+                                        amxd_function_t* func,
+                                        amxc_var_t* args,
+                                        amxc_var_t* ret);
 
-amxd_status_t _removeScheduleAccesControl(amxd_object_t* object,
-                                          amxd_function_t* func,
-                                          amxc_var_t* args,
-                                          amxc_var_t* ret);
+amxd_status_t _removeScheduleAccessControl(amxd_object_t* object,
+                                           amxd_function_t* func,
+                                           amxc_var_t* args,
+                                           amxc_var_t* ret);
 
 
 amxd_status_t _blockHost(amxd_object_t* object,
@@ -110,26 +110,12 @@ amxd_status_t _allowHost(amxd_object_t* object,
                          amxc_var_t* ret);
 
 // Action handlers
-amxd_status_t _check_schedule_overlap(amxd_object_t* object,
-                                      amxd_param_t* param,
-                                      amxd_action_t reason,
-                                      const amxc_var_t* const args,
-                                      amxc_var_t* const retval,
-                                      void* priv);
-
-amxd_status_t _check_duration_in_day(amxd_object_t* object,
-                                     amxd_param_t* param,
-                                     amxd_action_t reason,
-                                     const amxc_var_t* const args,
-                                     amxc_var_t* const retval,
-                                     void* priv);
-
-amxd_status_t _check_is_empty_or_in(amxd_object_t* object,
-                                    amxd_param_t* param,
-                                    amxd_action_t reason,
-                                    const amxc_var_t* const args,
-                                    amxc_var_t* const retval,
-                                    void* priv);
+amxd_status_t _check_schedule(amxd_object_t* object,
+                              amxd_param_t* param,
+                              amxd_action_t reason,
+                              const amxc_var_t* const args,
+                              amxc_var_t* const retval,
+                              void* priv);
 
 // Event handlers
 void _print_event(const char* const event_name,
@@ -159,4 +145,4 @@ void _ac_event_schedule_removed(const char* const event_name,
 }
 #endif
 
-#endif // __DM_HOSTS_ACCESCONTROL_H__
+#endif // __DM_HOSTS_ACCESSCONTROL_H__
