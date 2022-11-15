@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.9 - 2022-11-15(18:21:30 +0000)
+
+### Changes
+
+- [Hosts] AccessControl block hosts directly in ip6tables
+
 ## Release v0.1.8 - 2022-11-15(12:21:41 +0000)
 
 ### Changes
