@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.8 - 2022-11-15(12:21:41 +0000)
+
+### Changes
+
+- [Hosts] AccessControl block hosts directly in iptables
+
 ## Release v0.1.7 - 2022-11-07(12:22:56 +0000)
 
 ### Other
