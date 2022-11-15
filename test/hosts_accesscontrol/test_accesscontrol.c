@@ -87,11 +87,19 @@ int test_setup(UNUSED void** state) {
 
     expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
     will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
+    will_return(__wrap_system, 0);
     expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:7D:01 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:7D:01 -j DROP");
     will_return(__wrap_system, 0);
     expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:02 -j DROP");
     will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:02 -j DROP");
+    will_return(__wrap_system, 0);
     expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:01:02 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:01:02 -j DROP");
     will_return(__wrap_system, 0);
 
     sahTraceOpen("test", TRACE_TYPE_STDERR);
@@ -130,6 +138,8 @@ int test_setup(UNUSED void** state) {
 int test_teardown(UNUSED void** state) {
     expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
     will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
+    will_return(__wrap_system, 0);
     expect_value(__wrap_gmap_query_close, query, &query);
     amxo_resolver_import_close_all();
     assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
@@ -149,7 +159,11 @@ void hosts_block_allow_success(void** state) {
 
     expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
     will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
+    will_return(__wrap_system, 0);
     expect_string(__wrap_system, __command, "iptables -D FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -D FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
     will_return(__wrap_system, 0);
 
     amxc_var_set_type(&host, AMXC_VAR_ID_HTABLE);
@@ -166,6 +180,8 @@ void hosts_block_allow_success(void** state) {
 void hosts_ac_create_delete_accesscontrol(void** state) {
 
     expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
     will_return(__wrap_system, 0);
 
     amxc_var_t accesscontrol;
@@ -221,6 +237,8 @@ void hosts_ac_create_delete_accesscontrol(void** state) {
 void hosts_ac_create_delete_schedules(void** state) {
 
     expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 15:E8:2C:2E:7D:06 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 15:E8:2C:2E:7D:06 -j DROP");
     will_return(__wrap_system, 0);
 
 
@@ -293,6 +311,8 @@ void hosts_ac_create_delete_schedules(void** state) {
 void hosts_ac_transactions(void** state) {
 
     expect_string(__wrap_system, __command, "iptables -D FORWARD_Hosts_Block -m mac --mac-source 15:00:20:0E:7D:06 -j DROP");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -D FORWARD6_Hosts_Block -m mac --mac-source 15:00:20:0E:7D:06 -j DROP");
     will_return(__wrap_system, 0);
 
     amxd_trans_t ac_trans;

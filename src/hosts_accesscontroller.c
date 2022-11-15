@@ -79,7 +79,13 @@ int hosts_accesscontroller_clean(void) {
 
     rv = system(amxc_string_get(&cmd, 0));
     when_failed_trace(rv, exit, ERROR, "clean command: %s failed with: %i", amxc_string_get(&cmd, 0), rv);
-    SAH_TRACEZ_INFO(ME, "clean command: %s failed with: %i", amxc_string_get(&cmd, 0), rv);
+    SAH_TRACEZ_INFO(ME, "clean command: %s", amxc_string_get(&cmd, 0));
+
+    amxc_string_setf(&cmd, "ip6tables -F FORWARD6_Hosts_Block");
+
+    rv = system(amxc_string_get(&cmd, 0));
+    when_failed_trace(rv, exit, ERROR, "clean command: %s failed with: %i", amxc_string_get(&cmd, 0), rv);
+    SAH_TRACEZ_INFO(ME, "clean command: %s", amxc_string_get(&cmd, 0));
 
 exit:
     amxc_string_clean(&cmd);
@@ -107,7 +113,13 @@ int hosts_accesscontroller_block_host(const cstring_t phy_address) {
 
     rv = system(amxc_string_get(&block_cmd, 0));
     when_failed_trace(rv, exit, ERROR, "Block Host command: %s failed with: %i", amxc_string_get(&block_cmd, 0), rv);
-    SAH_TRACEZ_INFO(ME, "Block Host command: %s failed with: %i", amxc_string_get(&block_cmd, 0), rv);
+    SAH_TRACEZ_INFO(ME, "Block Host command: %s", amxc_string_get(&block_cmd, 0));
+
+    amxc_string_setf(&block_cmd, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source %s -j DROP", phy_address);
+
+    rv = system(amxc_string_get(&block_cmd, 0));
+    when_failed_trace(rv, exit, ERROR, "Block Host command: %s failed with: %i", amxc_string_get(&block_cmd, 0), rv);
+    SAH_TRACEZ_INFO(ME, "Block Host command: %s", amxc_string_get(&block_cmd, 0));
 
 exit:
     amxc_string_clean(&block_cmd);
@@ -133,7 +145,13 @@ int hosts_accesscontroller_allow_host(const cstring_t phy_address) {
 
     rv = system(amxc_string_get(&allow_cmd, 0));
     when_failed_trace(rv, exit, ERROR, "Allow Host command: %s failed with: %i", amxc_string_get(&allow_cmd, 0), rv);
-    SAH_TRACEZ_INFO(ME, "Allow Host command: %s failed with: %i", amxc_string_get(&allow_cmd, 0), rv);
+    SAH_TRACEZ_INFO(ME, "Allow Host command: %s", amxc_string_get(&allow_cmd, 0));
+
+    amxc_string_setf(&allow_cmd, "ip6tables -D FORWARD6_Hosts_Block -m mac --mac-source %s -j DROP", phy_address);
+
+    rv = system(amxc_string_get(&allow_cmd, 0));
+    when_failed_trace(rv, exit, ERROR, "Allow Host command: %s failed with: %i", amxc_string_get(&allow_cmd, 0), rv);
+    SAH_TRACEZ_INFO(ME, "Allow Host command: %s", amxc_string_get(&allow_cmd, 0));
 
 exit:
     amxc_string_clean(&allow_cmd);

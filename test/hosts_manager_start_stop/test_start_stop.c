@@ -134,7 +134,11 @@ void hosts_manager_init_success(void** state) {
 
     expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
     will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
+    will_return(__wrap_system, 0);
     expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
     will_return(__wrap_system, 0);
 
     amxd_object_t* root_obj = amxd_dm_get_root(&dm);
@@ -181,6 +185,8 @@ void hosts_manager_init_failure(void** state) {
     will_return(__wrap_gmap_query_open_ext, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
     expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
+    will_return(__wrap_system, 0);
+    expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
     will_return(__wrap_system, 0);
     expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
     will_return(__wrap_system, -1);
