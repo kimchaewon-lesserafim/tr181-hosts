@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.10 - 2022-12-05(12:38:55 +0000)
+
+### Changes
+
+- [Hosts] Implement missing Device.Hosts.Host. parameters.
+
 ## Release v0.1.9 - 2022-11-15(18:21:30 +0000)
 
 ### Changes
