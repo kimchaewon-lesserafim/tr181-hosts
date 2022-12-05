@@ -1,0 +1,38 @@
+object NetModel {
+    object Intf[] {
+        string InterfacePath;
+        %unique %key string Alias;
+
+        object Query[] {
+            %read-only string ResultString;
+
+            variant getResult();
+
+            event "query";
+        }
+
+        uint32 openQuery(%in %mandatory string subscriber,
+                         %in %mandatory string class);
+
+        void closeQuery(%in %mandatory string subscriber,
+                        %in %mandatory string class);
+
+        list resolvePath(%in %mandatory string path);
+
+    }
+}
+
+%populate {
+    object NetModel.Intf {
+        instance add(1, 'ethIntf-ETH2', 'Alias' = "ethIntf-ETH2") {
+            object Query {
+                instance add(1){
+                }
+            }
+            parameter InterfacePath="Device.Ethernet.Interface.3.";
+        }
+        instance add(2, 'ip-lan', 'Alias' = "ip-lan") {
+            parameter InterfacePath="Device.IP.Interface.3.";
+        }
+    }
+}

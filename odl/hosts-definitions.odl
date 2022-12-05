@@ -1,14 +1,13 @@
 /**
- * Device.Hosts from TR-181 datamodel 2.12
+ * Device.Hosts.Host from TR-181 datamodel 2.12
  *
  * @version 1.0
  */
 
 %define {
     /**
-     * This object provides information about each of the hosts on the LAN, 
-     * including those whose IP address was allocated by the CPE using DHCP as well as hosts with statically allocated IP addresses. 
-     * It can also include non-IP hosts.
+     * Host table.
+     * At most one entry in this table can exist with a given value for PhysAddress.
      *
      * @version 1.0
      */
@@ -185,7 +184,7 @@
                 counted with IPv6AddressNumberOfEntries;
 
                 /**
-                 *[IPv4Address] IPv4 address.
+                 *[IPv6Address] IPv6 address.
                  *
                  * @version 1.0
                  */

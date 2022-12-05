@@ -94,7 +94,7 @@ int test_unregister_dummy_be(void);
 void connection_read(int fd, void* priv);
 
 int _dummy_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
-
+void test_init_dummy_fn_resolvers(amxo_parser_t* parser);
 
 /**
  * Transparent type.
@@ -121,7 +121,7 @@ amxb_bus_ctx_t* __wrap_amxb_be_who_has(const char* object_path);
 
 
 int __wrap_system(const char* __command);
-
+int __wrap_amxc_ts_now(amxc_ts_t* tsp);
 
 #ifdef __cplusplus
 }

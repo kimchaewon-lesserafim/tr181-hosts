@@ -21,7 +21,7 @@ CFLAGS += -Werror -Wall -Wextra -Wno-attributes\
 LDFLAGS += -fkeep-inline-functions -fkeep-static-functions \
 		   $(shell pkg-config --libs cmocka) \
 		   -lamxb -lamxc -lamxd -lamxm -lamxo -lamxp -lamxs\
-		   -lsahtrace -lgmap-client \
+		   -lsahtrace -lgmap-client -lnetmodel \
 		   -ldl -lpthread
 
 WRAP_FUNC=-Wl,--wrap=
@@ -29,6 +29,7 @@ WRAP_FUNC=-Wl,--wrap=
 MOCK_WRAP = gmap_query_open_ext \
             gmap_query_close \
 			amxb_be_who_has  \
-			system 
+			system \
+			amxc_ts_now
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))

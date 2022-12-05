@@ -54,8 +54,9 @@
 import "${name}.so" as "${name}";
 import "mod-dmext.so";
 
+requires "NetModel.Intf.";
 requires "Devices.";
-include "mod_pcm_svc.odl";
+#include "mod_pcm_svc.odl";
 
 #include "mod_sahtrace.odl";
 include "${definition_file}";

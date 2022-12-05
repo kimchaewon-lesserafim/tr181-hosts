@@ -1,8 +1,11 @@
 %define {
     select Hosts {
         /**
-         * Hosts.AccessControl from TR-181 datamodel 2.11
-         *
+         * Every instance of this object provides access control for a LAN device.
+         * Access is allowed if no instance of AccessControl is defined for a device.
+         * If access is not allowed, then the LAN device cannot access the broadband network.
+         * At most one entry in this table can exist with a given value for Alias, or with a given value for PhysAddress.
+         * 
          * @version 1.0
          */
         %persistent object AccessControl[] {
@@ -58,14 +61,14 @@
             %protected bool CurrectAccess = true;
 
             /**
-             * .
+             * Stored Command called by the scheduler to start the schedule.
              *
              * @version 1.0
              */
             %protected string StartCommand;
 
             /**
-             * .
+             * Stored Command called by the scheduler to end the schedule.
              *
              * @version 1.0
              */
@@ -87,6 +90,12 @@
                 on action validate call check_enum
                     ["Allow", "Deny"];
             }
+            /**
+             * Each instance of this object provides a schedule where access is enabled.
+             * At most one entry in this table can exist with a given value for Alias.
+             * 
+             * @version 1.0
+             */
             %persistent object Schedule[] {
                 /**
                  * The number of entries in the Schedule table.

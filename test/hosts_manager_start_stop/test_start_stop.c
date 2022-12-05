@@ -74,6 +74,7 @@ static gmap_query_t query = {0};
 #define MOCK_TEST_ODL "mock_hosts.odl"
 
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
+#define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
 
 static amxd_dm_t dm;
 static amxo_parser_t parser;
@@ -94,6 +95,7 @@ int test_setup(UNUSED void** state) {
     assert_non_null(root_obj);
 
     assert_int_equal(amxo_parser_parse_file(&parser, HOSTS_DEFINITION_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(&parser, NETMODEL_TEST_ODL, root_obj), 0);
 
 
     // Create dummy/fake bus connections

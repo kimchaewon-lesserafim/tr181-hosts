@@ -5,8 +5,18 @@ object Devices {
         bool Active;
         string PhysAddress="80:E8:2C:2E:7D:89";
         string Tags="lan edev mac physical eth";
-        string InterfaceName="ethIntf-ETH2";
+        string InterfaceName="";
+        string DHCPClient="DHCPv4.Server.Pool.lan.Client.1.";
+        string DHCPv6Client="DHCPv6.Server.Pool.lan.Client.1.";
+        string Names="HostName_test";
+        string IPAddress="255.255.255.255";
         int32 Index;
+        object IPv4Address[] {
+            string Address="255.255.255.255";
+        }
+        object IPv6Address[] {
+            string Address="ff::ff";
+        }
     }
 }
 
@@ -15,7 +25,15 @@ object Devices {
         instance add(2, 'ID-c434b692-66e3-42a8-8c03-5e99a7099d13', 'Alias' = "ID-c434b692-66e3-42a8-8c03-5e99a7099d13") {
             parameter Key="ID-c434b692-66e3-42a8-8c03-5e99a7099d13";
             parameter Active=true;
-            parameter Index=1;
+            parameter Index=2;
+            parameter InterfaceName="ethIntf-ETH2";
+        }
+        instance add(3, 'ID-c434b692-66e3-42a8-8c03-5e99a7089d13', 'Alias' = "ID-c434b692-66e3-42a8-8c03-5e99a7089d13") {
+            parameter Key="ID-c434b692-66e3-42a8-8c03-5e99a7089d13";
+            parameter Active=true;
+            parameter Index=3;
+            parameter InterfaceName="";
         }
     }
 }
+

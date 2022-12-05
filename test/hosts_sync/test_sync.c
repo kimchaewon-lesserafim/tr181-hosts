@@ -77,7 +77,7 @@ static gmap_query_t query = {0};
 
 
 #define DEVICE_TEST_ODL "mock_devices_dm.odl"
-#define NETMODEL_TEST_ODL "mock_netmodel_dm.odl"
+#define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
 
 static amxd_dm_t dm;
@@ -95,6 +95,7 @@ int test_setup(UNUSED void** state) {
     assert_int_equal(amxo_parser_init(&parser), 0);
 
     assert_int_equal(test_register_dummy_be(), 0);
+    test_init_dummy_fn_resolvers(&parser);
 
     root_obj = amxd_dm_get_root(&dm);
     assert_non_null(root_obj);
@@ -179,11 +180,12 @@ void hosts_sync_add_remove_success(void** state) {
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
-
     assert_int_equal(hosts_sync_init(&dm, &parser), 0);
 
     assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching), 0);
+    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_start_matching), 0);
     assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching), 0);
+    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_stop_matching), 0);
 
     assert_int_equal(hosts_sync_cleanup(), 0);
 

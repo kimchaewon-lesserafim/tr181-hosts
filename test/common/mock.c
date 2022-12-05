@@ -98,3 +98,10 @@ int __wrap_system(const char* __command) {
     printf("System CALL: %s \n", __command);
     return mock();
 }
+
+int __wrap_amxc_ts_now(amxc_ts_t* tsp) {
+    tsp->sec = 0;
+    tsp->nsec = 0;
+    tsp->offset = 0;
+    return 0;
+}

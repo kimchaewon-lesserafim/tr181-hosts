@@ -61,6 +61,9 @@
 #include "hosts_manager.h"
 #include "hosts_sync.h"
 
+#include <netmodel/common_api.h>
+#include "netmodel/client.h"
+
 #include <gmap/gmap.h>
 #include <stdlib.h>
 #include <string.h>
@@ -160,6 +163,42 @@ static void delete_item(amxc_llist_it_t* it) {
     }
 }
 
+static int transaction_layer3(const cstring_t layer3, const cstring_t host) {
+    amxc_string_t path;
+    amxd_trans_t trans;
+    amxc_var_t Interface;
+    const cstring_t InterfacePath = NULL;
+    int rv = 0;
+
+    amxc_string_init(&path, 0);
+    amxc_var_init(&Interface);
+    amxd_trans_init(&trans);
+
+    when_null_trace(layer3, exit, ERROR, "layer3 is not allowed to be NULL");
+    when_str_empty_trace(host, exit, ERROR, "host is not allowed to be empty or NULL");
+
+    amxc_string_setf(&path, "NetModel.Intf.[Alias==\"%s\"].InterfacePath", layer3);
+    amxb_get(netmodel_get_amxb_bus(), amxc_string_get(&path, 0), 0, &Interface, 1);
+
+    InterfacePath = GETP_CHAR(&Interface, "0.0.InterfacePath");
+    if(InterfacePath == NULL) {
+        InterfacePath = "";
+    }
+
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_pathf(&trans, "%s", host);
+    amxd_trans_set_value(cstring_t, &trans, "Layer3Interface", InterfacePath);
+
+    rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
+    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+
+exit:
+    amxc_string_clean(&path);
+    amxc_var_clean(&Interface);
+    amxd_trans_clean(&trans);
+    return rv;
+}
+
 static amxs_status_t sync_param_action_cb (UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
     amxd_trans_t trans;
     amxs_status_t status = amxs_status_unknown_error;
@@ -212,6 +251,36 @@ exit:
     return status;
 }
 
+static void query_cb(UNUSED const char* sig_name,
+                     const amxc_var_t* data,
+                     void* priv) {
+    cstring_t host = (cstring_t) priv;
+    const cstring_t layer3 = GETP_CHAR(data, "0");
+
+    if((NULL != layer3)) {
+        transaction_layer3(layer3, host);
+    }
+}
+static void open_query(const cstring_t name, const cstring_t host) {
+    netmodel_query_t* nm_query = NULL;
+    amxc_string_t intf_path;
+    amxc_string_init(&intf_path, 0);
+
+    when_str_empty_trace(host, exit, ERROR, "host is not allowed to be empty or NULL");
+    when_str_empty_trace(name, exit, ERROR, "name is not allowed to be empty or NULL");
+
+    amxc_string_setf(&intf_path, "NetModel.Intf.%s.", name);
+    nm_query = netmodel_openQuery_getIntfs(amxc_string_get(&intf_path, 0), "host", "ip", netmodel_traverse_up, query_cb, (void*) host);
+    when_null_trace(nm_query, exit, ERROR, "netmodel_openQuery_getIntfs for %s unsuccessful", name);
+
+    if(nm_query != NULL) {
+        netmodel_closeQuery(nm_query);
+    }
+
+exit:
+    amxc_string_clean(&intf_path);
+}
+
 static amxs_status_t sync_param_action_cb_layer1 (UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
     amxd_trans_t trans;
     amxs_status_t status = amxs_status_unknown_error;
@@ -220,14 +289,14 @@ static amxs_status_t sync_param_action_cb_layer1 (UNUSED const amxs_sync_entry_t
     amxc_string_t path;
     amxc_string_t InterfacePath;
     amxc_llist_t words;
-    cstring_t IntfAlias = NULL;
+    const cstring_t IntfAlias = NULL;
     const cstring_t type = NULL;
     int rv = 0;
 
     params = amxc_var_get_first(GET_ARG(data, "parameters"));
     when_null(params, exit);
 
-    IntfAlias = amxc_var_dyncast(cstring_t, params);
+    IntfAlias = amxc_var_constcast(cstring_t, params);
 
     amxc_string_init(&path, 0);
     amxc_string_init(&InterfacePath, 0);
@@ -235,7 +304,7 @@ static amxs_status_t sync_param_action_cb_layer1 (UNUSED const amxs_sync_entry_t
     amxc_llist_init(&words);
 
     amxc_string_setf(&path, "NetModel.Intf.[Alias==\"%s\"].InterfacePath", IntfAlias);
-    amxb_get(hosts_gmap_handles.ctx, amxc_string_get(&path, 0), 0, &Interface, 1);
+    amxb_get(netmodel_get_amxb_bus(), amxc_string_get(&path, 0), 0, &Interface, 1);
 
     amxc_string_set(&InterfacePath, GETP_CHAR(&Interface, "0.0.InterfacePath"));
     amxc_string_split_to_llist(&InterfacePath, &words, '.');
@@ -244,8 +313,14 @@ static amxs_status_t sync_param_action_cb_layer1 (UNUSED const amxs_sync_entry_t
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_select_pathf(&trans, "%s", GET_CHAR(data, "path"));
-    amxd_trans_set_cstring_t(&trans, amxc_var_key(params), amxc_string_get(&InterfacePath, 0));
-    amxd_trans_set_cstring_t(&trans, "InterfaceType", type);
+    amxd_trans_set_value(cstring_t, &trans, amxc_var_key(params), amxc_string_get(&InterfacePath, 0));
+
+    if(NULL != type) {
+        amxd_trans_set_value(cstring_t, &trans, "InterfaceType", type);
+        open_query(IntfAlias, GET_CHAR(data, "path"));
+    } else {
+        transaction_layer3("", GET_CHAR(data, "path"));
+    }
 
     rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
     when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
@@ -257,8 +332,74 @@ exit:
     amxc_llist_clean(&words, amxc_string_list_it_free);
     amxc_var_clean(&Interface);
     amxd_trans_clean(&trans);
+    return status;
+}
 
-    free(IntfAlias);
+static amxs_status_t sync_param_action_cb_dhcpclient (UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
+    amxs_status_t status = amxs_status_unknown_error;
+    int rv = 0;
+    amxc_var_t dhcpclients;
+    amxc_var_t device;
+    amxc_string_t csv_dhcpclients;
+    const cstring_t dhcpclient = NULL;
+    const cstring_t dhcpv6client = NULL;
+    amxd_trans_t trans;
+
+    const cstring_t hostpath = GET_CHAR(data, "path");
+    const cstring_t devicepath = GET_CHAR(data, "opposite_path");
+    amxc_var_t* params = amxc_var_get_first(GET_ARG(data, "parameters"));
+
+    amxc_string_init(&csv_dhcpclients, 0);
+    amxc_var_init(&dhcpclients);
+    amxc_var_init(&device);
+    amxd_trans_init(&trans);
+    when_null(hostpath, exit);
+    when_null(devicepath, exit);
+    when_null(params, exit);
+
+    amxc_var_set_type(&dhcpclients, AMXC_VAR_ID_LIST);
+
+    amxb_get(hosts_gmap_handles.ctx, devicepath, 0, &device, 1);
+
+    dhcpclient = GETP_CHAR(&device, "0.0.DHCPClient");
+    dhcpv6client = GETP_CHAR(&device, "0.0.DHCPv6Client");
+
+    if(NULL != dhcpclient) {
+        amxc_var_add(cstring_t, &dhcpclients, dhcpclient);
+    }
+    if(NULL != dhcpv6client) {
+        amxc_var_add(cstring_t, &dhcpclients, dhcpv6client);
+    }
+
+    rv = amxc_string_csv_join_var(&csv_dhcpclients, &dhcpclients);
+    when_failed_trace(rv, exit, ERROR, "Problem amxc_string_csv_join_var - %i", rv);
+
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_pathf(&trans, "%s", hostpath);
+    amxd_trans_set_value(csv_string_t, &trans, amxc_var_key(params), amxc_string_get(&csv_dhcpclients, 0));
+
+    rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
+    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+    status = amxs_status_ok;
+
+exit:
+    amxd_trans_clean(&trans);
+    amxc_string_clean(&csv_dhcpclients);
+    amxc_var_clean(&dhcpclients);
+    amxc_var_clean(&device);
+    return status;
+}
+
+static amxs_status_t sync_param_trans_cb(const amxs_sync_entry_t* entry,
+                                         amxs_sync_direction_t direction,
+                                         const amxc_var_t* input,
+                                         amxc_var_t* output,
+                                         UNUSED void* priv) {
+
+    amxs_status_t status = amxs_sync_param_copy_trans_cb(entry, direction, input, output, priv);
+    const char* path = GET_CHAR(input, "path");
+    amxc_var_add_key(cstring_t, output, "opposite_path", path);
+
     return status;
 }
 
@@ -284,9 +425,26 @@ exit:
 }
 
 static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
+
+    amxs_sync_object_t* obj = NULL;
+
     amxs_sync_ctx_add_new_param(ctx, "PhysAddress", "PhysAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
+    amxs_sync_ctx_add_new_param(ctx, "Names", "HostName", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
+    amxs_sync_ctx_add_new_param(ctx, "IPAddress", "IPAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
+
     amxs_sync_ctx_add_new_param(ctx, "Active", "Active", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_active, NULL);
     amxs_sync_ctx_add_new_param(ctx, "InterfaceName", "Layer1Interface", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_layer1, NULL);
+
+    amxs_sync_ctx_add_new_param(ctx, "DHCPClient", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
+    amxs_sync_ctx_add_new_param(ctx, "DHCPv6Client", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
+
+    amxs_sync_object_new_copy(&obj, "IPv4Address.", "IPv4Address.", AMXS_SYNC_DEFAULT);
+    amxs_sync_object_add_new_copy_param(obj, "Address", "IPAddress", AMXS_SYNC_DEFAULT);
+    amxs_sync_ctx_add_object(ctx, obj);
+
+    amxs_sync_object_new_copy(&obj, "IPv6Address.", "IPv6Address.", AMXS_SYNC_DEFAULT);
+    amxs_sync_object_add_new_copy_param(obj, "Address", "IPAddress", AMXS_SYNC_DEFAULT);
+    amxs_sync_ctx_add_object(ctx, obj);
 }
 
 int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
@@ -295,6 +453,8 @@ int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
 
     hosts_gmap_handles.hosts_dm = dm;
     hosts_gmap_handles.parser = parser;
+
+    when_false_trace(netmodel_initialize(), exit, ERROR, "Failed to initialize libnetmodel");
 
     hosts_gmap_handles.ctx = amxb_be_who_has("Devices.Device");
     when_null_trace(hosts_gmap_handles.ctx, exit, ERROR, "gMap data model not found 'Devices.Device' - is gmap-server running?");
@@ -313,6 +473,7 @@ exit:
 
 int hosts_sync_cleanup(void) {
     gmap_query_close(query);
+    netmodel_cleanup();
     amxc_llist_clean(&sync_info, delete_item);
     return 0;
 }
