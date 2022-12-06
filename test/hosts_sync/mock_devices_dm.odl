@@ -6,9 +6,9 @@ object Devices {
         string PhysAddress="80:E8:2C:2E:7D:89";
         string Tags="lan edev mac physical eth";
         string InterfaceName="";
-        string DHCPClient="DHCPv4.Server.Pool.lan.Client.1.";
+        string DHCPv4Client="DHCPv4.Server.Pool.lan.Client.1.";
         string DHCPv6Client="DHCPv6.Server.Pool.lan.Client.1.";
-        string Names="HostName_test";
+        string Name="HostName_test";
         string IPAddress="255.255.255.255";
         int32 Index;
         object IPv4Address[] {

@@ -361,7 +361,7 @@ static amxs_status_t sync_param_action_cb_dhcpclient (UNUSED const amxs_sync_ent
 
     amxb_get(hosts_gmap_handles.ctx, devicepath, 0, &device, 1);
 
-    dhcpclient = GETP_CHAR(&device, "0.0.DHCPClient");
+    dhcpclient = GETP_CHAR(&device, "0.0.DHCPv4Client");
     dhcpv6client = GETP_CHAR(&device, "0.0.DHCPv6Client");
 
     if(NULL != dhcpclient) {
@@ -429,13 +429,13 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxs_sync_object_t* obj = NULL;
 
     amxs_sync_ctx_add_new_param(ctx, "PhysAddress", "PhysAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
-    amxs_sync_ctx_add_new_param(ctx, "Names", "HostName", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
+    amxs_sync_ctx_add_new_param(ctx, "Name", "HostName", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
     amxs_sync_ctx_add_new_param(ctx, "IPAddress", "IPAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
 
     amxs_sync_ctx_add_new_param(ctx, "Active", "Active", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_active, NULL);
     amxs_sync_ctx_add_new_param(ctx, "InterfaceName", "Layer1Interface", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_layer1, NULL);
 
-    amxs_sync_ctx_add_new_param(ctx, "DHCPClient", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
+    amxs_sync_ctx_add_new_param(ctx, "DHCPv4Client", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
     amxs_sync_ctx_add_new_param(ctx, "DHCPv6Client", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
 
     amxs_sync_object_new_copy(&obj, "IPv4Address.", "IPv4Address.", AMXS_SYNC_DEFAULT);
