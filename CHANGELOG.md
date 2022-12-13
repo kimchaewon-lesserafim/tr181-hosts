@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.13 - 2022-12-13(08:44:54 +0000)
+
+### Fixes
+
+- [Hosts] Crontab used outdated functions
+
 ## Release v0.1.12 - 2022-12-09(09:29:20 +0000)
 
 ### Fixes
