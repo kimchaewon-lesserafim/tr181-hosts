@@ -104,6 +104,5 @@
     }
 }
 
-
 include "hosts-accesscontrol-definitions.odl";
 include "hosts-definitions.odl";

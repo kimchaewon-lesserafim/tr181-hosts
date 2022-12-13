@@ -284,8 +284,8 @@ static int set_ac_commands(const cstring_t phy_address) {
     policy = GET_CHAR(amxd_object_get_param_value(ac_obj, "AccessPolicy"), NULL);
 
     amxc_string_setf(&allow, "Allow");
-    amxc_string_setf(&allow_cmd, "ubus call Hosts AllowHost '{\\\"PhysAddress\\\":\\\"%s\\\"}'", phy_address);
-    amxc_string_setf(&block_cmd, "ubus call Hosts BlockHost '{\\\"PhysAddress\\\":\\\"%s\\\"}'", phy_address);
+    amxc_string_setf(&allow_cmd, "ubus call Hosts allowHost '{\\\"PhysAddress\\\":\\\"%s\\\"}'", phy_address);
+    amxc_string_setf(&block_cmd, "ubus call Hosts blockHost '{\\\"PhysAddress\\\":\\\"%s\\\"}'", phy_address);
 
     if(amxc_string_search(&allow, policy, 0) == 0) {
         amxd_object_set_value(cstring_t, ac_obj, "StartCommand", amxc_string_get(&allow_cmd, 0));
@@ -578,7 +578,7 @@ amxd_status_t _blockHost(UNUSED amxd_object_t* object,
     const cstring_t phy_address = GET_CHAR(args, "PhysAddress");
     when_str_empty(phy_address, exit);
     rv = hosts_accesscontroller_block_host(phy_address);
-    SAH_TRACEZ_ERROR(ME, "_AllowHost PhysAddress: %s - %i!", phy_address, rv);
+    SAH_TRACEZ_ERROR(ME, "_blockHost PhysAddress: %s - %i!", phy_address, rv);
 exit:
     return 0;
 }
@@ -591,7 +591,7 @@ amxd_status_t _allowHost(UNUSED amxd_object_t* object,
     const cstring_t phy_address = GET_CHAR(args, "PhysAddress");
     when_str_empty(phy_address, exit);
     rv = hosts_accesscontroller_allow_host(phy_address);
-    SAH_TRACEZ_ERROR(ME, "_AllowHost PhysAddress: %s - %i!", phy_address, rv);
+    SAH_TRACEZ_ERROR(ME, "_allowHost PhysAddress: %s - %i!", phy_address, rv);
 exit:
     return 0;
 }

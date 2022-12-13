@@ -160,8 +160,6 @@
     }
 }
 
-
-
 %populate {
     // Schedule events
     on event "dm:object-changed" call ac_event_ac_changed
