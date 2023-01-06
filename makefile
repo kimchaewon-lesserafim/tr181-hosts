@@ -37,10 +37,10 @@ install: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-accesscontrol-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl
 	$(INSTALL) -D -p -m 0644 odl/hosts-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-definitions.odl
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
+	ln -sfr $(DEST)/usr/bin/amxrt $(DEST)$(BINDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-scheduler-crontab.so $(DEST)/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-crontab.so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(DEST)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(DEST)$(INITDIR)/$(COMPONENT)
-	ln -sfr $(DEST)/usr/bin/amxrt $(DEST)$(BINDIR)/$(COMPONENT)
 
 package: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-manager-definitions.odl
@@ -50,6 +50,7 @@ package: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-accesscontrol-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl
 	$(INSTALL) -D -p -m 0644 odl/hosts-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-definitions.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)
+	ln -sfr $(PKGDIR)/usr/bin/amxrt $(PKGDIR)$(BINDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-scheduler-crontab.so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-crontab.so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(PKGDIR)$(INITDIR)/$(COMPONENT)
