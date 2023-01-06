@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.15 - 2023-01-06(12:38:20 +0000)
+
+### Other
+
+- Add missing runtime dependencies on gmap
+
 ## Release v0.1.14 - 2022-12-16(14:02:39 +0000)
 
 ### Other
