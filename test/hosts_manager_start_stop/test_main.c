@@ -74,6 +74,7 @@ int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test_setup_teardown(hosts_manager_init_success, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_manager_init_failure, test_setup, test_teardown),
+        cmocka_unit_test_setup_teardown(hosts_manager_init_success_iptables_blocked, test_setup, test_teardown),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

@@ -78,12 +78,24 @@ int hosts_accesscontroller_clean(void) {
     amxc_string_setf(&cmd, "iptables -F FORWARD_Hosts_Block");
 
     rv = system(amxc_string_get(&cmd, 0));
+
+    // Return value 1024 means iptables returned 4 (1024 shifted 8 times)
+    // 4 means that iptables failed to acquire the xtables lock, meaning that some
+    // other process is using iptables at the same time.
+    // It is not a problem that this flush command fails, so in this case we do
+    // not want to stop the hosts-manager from starting.
+    if(rv == 1024) {
+        rv = 0;
+    }
     when_failed_trace(rv, exit, ERROR, "clean command: %s failed with: %i", amxc_string_get(&cmd, 0), rv);
     SAH_TRACEZ_INFO(ME, "clean command: %s", amxc_string_get(&cmd, 0));
 
     amxc_string_setf(&cmd, "ip6tables -F FORWARD6_Hosts_Block");
 
     rv = system(amxc_string_get(&cmd, 0));
+    if(rv == 1024) {
+        rv = 0;
+    }
     when_failed_trace(rv, exit, ERROR, "clean command: %s failed with: %i", amxc_string_get(&cmd, 0), rv);
     SAH_TRACEZ_INFO(ME, "clean command: %s", amxc_string_get(&cmd, 0));
 
