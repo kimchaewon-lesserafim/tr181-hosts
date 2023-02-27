@@ -26,10 +26,14 @@ LDFLAGS += -fkeep-inline-functions -fkeep-static-functions \
 
 WRAP_FUNC=-Wl,--wrap=
 
-MOCK_WRAP = gmap_query_open_ext \
-            gmap_query_close \
-			amxb_be_who_has  \
-			system \
-			amxc_ts_now
+MOCK_WRAP = gmap_query_open_ext	\
+            gmap_query_close	\
+			system	\
+			amxc_ts_now	\
+			amxb_be_who_has \
+			gmap_devices_findByMac \
+			gmap_device_clearTag \
+			gmap_device_setTag
+
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))

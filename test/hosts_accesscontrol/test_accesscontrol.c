@@ -62,7 +62,11 @@
 #include <stdarg.h>
 #include <setjmp.h>
 #include <unistd.h>
+#include <stdio.h>
+#include <string.h>
 #include <cmocka.h>
+#include "gmap/gmap_devices.h"
+#include "gmap/gmap_device.h"
 #include "hosts_manager.h"
 #include "dm_hosts_accesscontrol.h"
 
@@ -90,18 +94,9 @@ int test_setup(UNUSED void** state) {
     will_return(__wrap_system, 0);
     expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
     will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:7D:01 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:7D:01 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:02 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:02 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:01:02 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:01:02 -j DROP");
-    will_return(__wrap_system, 0);
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:7D:01", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:02", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:01:02", "the_key", "wanblock", NULL, gmap_traverse_this);
 
     sahTraceOpen("test", TRACE_TYPE_STDERR);
     sahTraceSetLevel(TRACE_LEVEL_ERROR);
@@ -132,6 +127,7 @@ int test_setup(UNUSED void** state) {
     will_return(__wrap_amxb_be_who_has, bus_ctx);
 
     assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
+
     test_handle_events();
 
     return 0;
@@ -156,17 +152,10 @@ int test_teardown(UNUSED void** state) {
 }
 
 void hosts_block_allow_success(void** state) {
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);
     amxc_var_t host;
     amxc_var_init(&host);
-
-    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "iptables -D FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -D FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
-    will_return(__wrap_system, 0);
 
     amxc_var_set_type(&host, AMXC_VAR_ID_HTABLE);
     amxc_var_add_key(cstring_t, &host, "PhysAddress", "80:E8:2C:2E:00:01");
@@ -180,11 +169,7 @@ void hosts_block_allow_success(void** state) {
 }
 
 void hosts_ac_create_delete_accesscontrol(void** state) {
-
-    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 80:E8:2C:2E:00:01 -j DROP");
-    will_return(__wrap_system, 0);
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);
 
     amxc_var_t accesscontrol;
     amxc_var_t* accesspolicy = NULL;
@@ -215,7 +200,6 @@ void hosts_ac_create_delete_accesscontrol(void** state) {
     assert_non_null(accesscontrol_obj);
     assert_non_null(amxd_object_get_value(bool, accesscontrol_obj, "Enable", NULL));
 
-
 // NOT allowed to change AccessPolicy
     accesspolicy = GET_ARG(&accesscontrol, "AccessPolicy");
     amxc_var_set(cstring_t, accesspolicy, "Deny");
@@ -236,13 +220,9 @@ void hosts_ac_create_delete_accesscontrol(void** state) {
     amxc_var_clean(&accesscontrol);
 
 }
+
 void hosts_ac_create_delete_schedules(void** state) {
-
-    expect_string(__wrap_system, __command, "iptables -A FORWARD_Hosts_Block -m mac --mac-source 15:E8:2C:2E:7D:06 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source 15:E8:2C:2E:7D:06 -j DROP");
-    will_return(__wrap_system, 0);
-
+    mock_host_controller_expect_blockHost("15:E8:2C:2E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
 
     amxc_var_t schedule;
     amxc_var_t* data = NULL;
@@ -311,11 +291,7 @@ void hosts_ac_create_delete_schedules(void** state) {
 }
 
 void hosts_ac_transactions(void** state) {
-
-    expect_string(__wrap_system, __command, "iptables -D FORWARD_Hosts_Block -m mac --mac-source 15:00:20:0E:7D:06 -j DROP");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -D FORWARD6_Hosts_Block -m mac --mac-source 15:00:20:0E:7D:06 -j DROP");
-    will_return(__wrap_system, 0);
+    mock_host_controller_expect_allowHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
 
     amxd_trans_t ac_trans;
     amxd_trans_init(&ac_trans);
@@ -341,6 +317,52 @@ void hosts_ac_transactions(void** state) {
     amxd_trans_clean(&schedule_trans);
 
     test_handle_events();
-
 }
 
+void mock_gmap_expect_setTag(const char* the_key, const char* the_tags, const char* the_expression, gmap_traverse_mode_t the_mode) {
+    expect_string(__wrap_gmap_device_setTag, key, the_key);
+    expect_string(__wrap_gmap_device_setTag, tags, the_tags);
+    expect_value(__wrap_gmap_device_setTag, expression, the_expression);
+    expect_value(__wrap_gmap_device_setTag, mode, the_mode);
+}
+
+void mock_gmap_expect_clearTag(const char* the_key, const char* the_tags, const char* the_expression, gmap_traverse_mode_t the_mode) {
+    expect_string(__wrap_gmap_device_clearTag, key, the_key);
+    expect_string(__wrap_gmap_device_clearTag, tags, the_tags);
+    expect_value(__wrap_gmap_device_clearTag, expression, the_expression);
+    expect_value(__wrap_gmap_device_clearTag, mode, the_mode);
+}
+
+void mock_gmap_expect_findByMac(const char* the_mac, const char* the_key) {
+    assert_non_null(the_mac);
+    expect_check(__wrap_gmap_devices_findByMac, mac, test_util_equals_ignorecase, the_mac);
+    will_return(__wrap_gmap_devices_findByMac, the_key ? strdup(the_key) : NULL);
+}
+
+int test_util_equals_ignorecase(LargestIntegralType fun_arg_untyped,
+                                LargestIntegralType expected_value_untyped) {
+    const char* actual_value = (void*) fun_arg_untyped;
+    const char* expected_value = (void*) expected_value_untyped;
+
+    if((actual_value == NULL) && (expected_value == NULL)) {
+        return 1;
+    }
+
+    if(0 != strcasecmp(actual_value, expected_value)) {
+        printf("%s: expected '%s' but got '%s'\n",
+               __FUNCTION__, expected_value, actual_value);
+        return 0;
+    }
+
+    return 1;
+}
+
+void mock_host_controller_expect_blockHost(const char* mac, const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode) {
+    mock_gmap_expect_findByMac(mac, key);
+    mock_gmap_expect_setTag(key, tags, expression, mode);
+}
+
+void mock_host_controller_expect_allowHost(const char* mac, const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode) {
+    mock_gmap_expect_findByMac(mac, key);
+    mock_gmap_expect_clearTag(key, tags, expression, mode);
+}

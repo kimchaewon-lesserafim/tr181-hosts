@@ -60,6 +60,8 @@
 
 #include "hosts_manager.h"
 #include "hosts_accesscontroller.h"
+#include "gmap/gmap_devices.h"
+#include "gmap/gmap_device.h"
 
 #include <stdlib.h>
 
@@ -70,6 +72,7 @@
 int hosts_accesscontroller_init(void) {
     return hosts_accesscontroller_clean();
 }
+
 int hosts_accesscontroller_clean(void) {
     amxc_string_t cmd;
     int rv = 0;
@@ -106,67 +109,49 @@ exit:
 }
 
 int hosts_accesscontroller_block_host(const cstring_t phy_address) {
-    amxc_string_t block_cmd;
-    int rv = 0;
+    int rv = -1;
+    bool ok = false;
+    char* dev_key = NULL;
     amxd_object_t* accesscontrol_object = NULL;
-
-    amxc_string_init(&block_cmd, 0);
-
-    when_str_empty(phy_address, exit);
 
     accesscontrol_object = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
     when_null_trace(accesscontrol_object, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
 
+    rv = amxd_object_set_value(bool, accesscontrol_object, "CurrentAccess", false);
+    when_failed_trace(rv, exit, ERROR, "_blockHost PhysAddress: %s - %i!", phy_address, rv);
 
-    rv = amxd_object_set_value(bool, accesscontrol_object, "CurrectAccess", false);
-    when_failed_trace(rv, exit, ERROR, "_BlockHost PhysAddress: %s - %i!", phy_address, rv);
-
-    amxc_string_setf(&block_cmd, "iptables -A FORWARD_Hosts_Block -m mac --mac-source %s -j DROP", phy_address);
-
-    rv = system(amxc_string_get(&block_cmd, 0));
-    when_failed_trace(rv, exit, ERROR, "Block Host command: %s failed with: %i", amxc_string_get(&block_cmd, 0), rv);
-    SAH_TRACEZ_INFO(ME, "Block Host command: %s", amxc_string_get(&block_cmd, 0));
-
-    amxc_string_setf(&block_cmd, "ip6tables -A FORWARD6_Hosts_Block -m mac --mac-source %s -j DROP", phy_address);
-
-    rv = system(amxc_string_get(&block_cmd, 0));
-    when_failed_trace(rv, exit, ERROR, "Block Host command: %s failed with: %i", amxc_string_get(&block_cmd, 0), rv);
-    SAH_TRACEZ_INFO(ME, "Block Host command: %s", amxc_string_get(&block_cmd, 0));
+    rv = -1;
+    dev_key = gmap_devices_findByMac(phy_address);
+    when_null_trace(dev_key, exit, ERROR, "No device for %s", phy_address);
+    ok = gmap_device_setTag(dev_key, "wanblock", NULL, gmap_traverse_this);
+    when_false_trace(ok, exit, ERROR, "Error setting wanblock tag on %s %s", dev_key, phy_address);
+    rv = 0;
 
 exit:
-    amxc_string_clean(&block_cmd);
+    free(dev_key);
     return rv;
-
 }
+
 int hosts_accesscontroller_allow_host(const cstring_t phy_address) {
-    amxc_string_t allow_cmd;
-    int rv = 0;
+    int rv = -1;
+    bool ok = false;
+    char* dev_key = NULL;
     amxd_object_t* accesscontrol_object = NULL;
-
-    amxc_string_init(&allow_cmd, 0);
-
-    when_str_empty(phy_address, exit);
 
     accesscontrol_object = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
     when_null_trace(accesscontrol_object, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
 
-    rv = amxd_object_set_value(bool, accesscontrol_object, "CurrectAccess", true);
-    when_failed_trace(rv, exit, ERROR, "_AllowHost PhysAddress: %s - %i!", phy_address, rv);
+    rv = amxd_object_set_value(bool, accesscontrol_object, "CurrentAccess", true);
+    when_failed_trace(rv, exit, ERROR, "_allowHost PhysAddress: %s - %i!", phy_address, rv);
 
-    amxc_string_setf(&allow_cmd, "iptables -D FORWARD_Hosts_Block -m mac --mac-source %s -j DROP", phy_address);
-
-    rv = system(amxc_string_get(&allow_cmd, 0));
-    when_failed_trace(rv, exit, ERROR, "Allow Host command: %s failed with: %i", amxc_string_get(&allow_cmd, 0), rv);
-    SAH_TRACEZ_INFO(ME, "Allow Host command: %s", amxc_string_get(&allow_cmd, 0));
-
-    amxc_string_setf(&allow_cmd, "ip6tables -D FORWARD6_Hosts_Block -m mac --mac-source %s -j DROP", phy_address);
-
-    rv = system(amxc_string_get(&allow_cmd, 0));
-    when_failed_trace(rv, exit, ERROR, "Allow Host command: %s failed with: %i", amxc_string_get(&allow_cmd, 0), rv);
-    SAH_TRACEZ_INFO(ME, "Allow Host command: %s", amxc_string_get(&allow_cmd, 0));
+    rv = -1;
+    dev_key = gmap_devices_findByMac(phy_address);
+    when_null_trace(dev_key, exit, ERROR, "No device for %s", phy_address);
+    ok = gmap_device_clearTag(dev_key, "wanblock", NULL, gmap_traverse_this);
+    when_false_trace(ok, exit, ERROR, "Error clearing wanblock tag on %s %s", dev_key, phy_address);
+    rv = 0;
 
 exit:
-    amxc_string_clean(&allow_cmd);
+    free(dev_key);
     return rv;
-
 }

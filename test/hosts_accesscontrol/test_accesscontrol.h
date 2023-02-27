@@ -74,7 +74,13 @@ void hosts_block_allow_success(void** state);
 void hosts_ac_create_delete_accesscontrol(void** state);
 void hosts_ac_create_delete_schedules(void** state);
 void hosts_ac_transactions(void** state);
-
+void mock_gmap_expect_setTag(const char* the_key, const char* the_tags, const char* the_expression, gmap_traverse_mode_t the_mode);
+void mock_gmap_expect_clearTag(const char* the_key, const char* the_tags, const char* the_expression, gmap_traverse_mode_t the_mode);
+void mock_gmap_expect_findByMac(const char* the_mac, const char* the_key);
+void mock_host_controller_expect_blockHost(const char* mac, const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode);
+void mock_host_controller_expect_allowHost(const char* mac, const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode);
+int test_util_equals_ignorecase(LargestIntegralType fun_arg_untyped,
+                                LargestIntegralType expected_value_untyped);
 
 #ifdef __cplusplus
 }

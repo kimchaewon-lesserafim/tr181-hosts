@@ -222,14 +222,14 @@ static int enforce_ac(const cstring_t phy_address) {
     policy = GET_CHAR(amxd_object_get_param_value(ac_obj, "AccessPolicy"), NULL);
 
     if(false == amxd_object_get_value(bool, ac_obj, "Enable", NULL)) {
-        if(false == amxd_object_get_value(bool, ac_obj, "CurrectAccess", NULL)) {
+        if(false == amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL)) {
             rv = hosts_accesscontroller_allow_host(phy_address);
             when_failed_trace(rv, exit, ERROR, "Allow Host PhysAddress: %s - %i!", phy_address, rv);
         }
         goto exit;
     }
 
-    if(amxd_object_get_value(bool, ac_obj, "CurrectAccess", NULL)) {
+    if(amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL)) {
         enforce += 2;
     }
 
@@ -427,7 +427,7 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
     set_ac_commands(new_phy_address);
 
     if((old_phy_address != NULL)) {
-        if(!(amxd_object_get_value(bool, ac_obj, "CurrectAccess", NULL))) {
+        if(!(amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL))) {
             hosts_accesscontroller_allow_host(old_phy_address);
         }
         hosts_scheduler_remove_all_ac_schedules(old_phy_address);
@@ -445,7 +445,7 @@ void _ac_event_ac_removed(UNUSED const cstring_t const event_name,
                           const amxc_var_t* const event_data,
                           UNUSED void* const priv) {
     const cstring_t phy_address = GETP_CHAR(event_data, "parameters.PhysAddress");
-    bool currect_access = GETP_BOOL(event_data, "parameters.CurrectAccess");
+    bool currect_access = GETP_BOOL(event_data, "parameters.CurrentAccess");
 
     hosts_scheduler_remove_all_ac_schedules(phy_address);
     if(!currect_access) {

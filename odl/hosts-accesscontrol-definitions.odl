@@ -58,7 +58,7 @@
              *
              * @version 1.0
              */
-            %protected bool CurrectAccess = true;
+            %protected bool CurrentAccess = true;
 
             /**
              * Stored Command called by the scheduler to start the schedule.

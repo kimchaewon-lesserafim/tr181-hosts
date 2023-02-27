@@ -123,6 +123,10 @@ amxb_bus_ctx_t* __wrap_amxb_be_who_has(const char* object_path);
 int __wrap_system(const char* __command);
 int __wrap_amxc_ts_now(amxc_ts_t* tsp);
 
+char* __wrap_gmap_devices_findByMac(const char* mac);
+bool __wrap_gmap_device_clearTag(const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode);
+bool __wrap_gmap_device_setTag(const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode);
+
 #ifdef __cplusplus
 }
 #endif
