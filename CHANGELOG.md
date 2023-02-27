@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.17 - 2023-02-27(15:44:19 +0000)
+
+### Fixes
+
+- Change the implementation of WANAccess blocking
+
 ## Release v0.1.16 - 2023-01-12(10:43:42 +0000)
 
 ### Fixes
