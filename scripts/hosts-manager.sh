@@ -1,6 +1,6 @@
 #!/bin/sh
 [ -f /etc/environment ] && source /etc/environment
-ulimit -c ${ULIMIT_CONFIGURATION:0}
+ulimit -c ${ULIMIT_CONFIGURATION:-0}
 name="hosts-manager"
 
 case $1 in
