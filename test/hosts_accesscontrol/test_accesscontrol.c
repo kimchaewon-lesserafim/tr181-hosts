@@ -90,10 +90,6 @@ int test_setup(UNUSED void** state) {
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, &query);
 
-    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
-    will_return(__wrap_system, 0);
     mock_host_controller_expect_blockHost("80:E8:2C:2E:7D:01", "the_key", "wanblock", NULL, gmap_traverse_this);
     mock_host_controller_expect_blockHost("80:E8:2C:2E:00:02", "the_key", "wanblock", NULL, gmap_traverse_this);
     mock_host_controller_expect_blockHost("80:E8:2C:2E:01:02", "the_key", "wanblock", NULL, gmap_traverse_this);
@@ -134,10 +130,6 @@ int test_setup(UNUSED void** state) {
 }
 
 int test_teardown(UNUSED void** state) {
-    expect_string(__wrap_system, __command, "iptables -F FORWARD_Hosts_Block");
-    will_return(__wrap_system, 0);
-    expect_string(__wrap_system, __command, "ip6tables -F FORWARD6_Hosts_Block");
-    will_return(__wrap_system, 0);
     expect_value(__wrap_gmap_query_close, query, &query);
     amxo_resolver_import_close_all();
     assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);

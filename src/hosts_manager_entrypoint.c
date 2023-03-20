@@ -82,16 +82,12 @@ int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
         hosts_dm = dm;
         rv = hosts_sync_init(dm, parser);
         when_failed_trace(rv, exit, ERROR, "Problem with hosts init");
-        rv = hosts_accesscontroller_init();
-        when_failed_trace(rv, exit, ERROR, "Problem with accesscontroller init");
         hosts_scheduler_init(dm, parser);
         SAH_TRACEZ_INFO(ME, "Hosts manager Synced");
         break;
     case AMXO_STOP:
         hosts_scheduler_clean();
         hosts_sync_cleanup();
-        rv = hosts_accesscontroller_clean();
-        when_failed_trace(rv, exit, ERROR, "Problem with accesscontroller clean");
         SAH_TRACEZ_INFO(ME, "Hosts manager Stopped");
         break;
     }

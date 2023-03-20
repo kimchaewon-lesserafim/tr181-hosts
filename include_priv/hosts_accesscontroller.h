@@ -71,9 +71,6 @@ extern "C"
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_object.h>
 
-int hosts_accesscontroller_init(void);
-int hosts_accesscontroller_clean(void);
-
 int hosts_accesscontroller_block_host(const cstring_t phy_address);
 int hosts_accesscontroller_allow_host(const cstring_t phy_address);
 
