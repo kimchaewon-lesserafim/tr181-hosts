@@ -428,7 +428,8 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
 
     if((old_phy_address != NULL)) {
         if(!(amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL))) {
-            hosts_accesscontroller_allow_host(old_phy_address);
+            hosts_accesscontroller_allow_old_host(old_phy_address);
+            hosts_accesscontroller_block_host(new_phy_address);
         }
         hosts_scheduler_remove_all_ac_schedules(old_phy_address);
     }
@@ -441,6 +442,7 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
     enforce_ac(new_phy_address);
     amxc_var_clean(&accesscontrol);
 }
+
 void _ac_event_ac_removed(UNUSED const cstring_t const event_name,
                           const amxc_var_t* const event_data,
                           UNUSED void* const priv) {
@@ -502,6 +504,7 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
     enforce_ac(phy_address);
     amxc_var_clean(&schedule);
 }
+
 void _ac_event_schedule_removed(UNUSED const cstring_t const event_name,
                                 const amxc_var_t* const event_data,
                                 UNUSED void* const priv) {

@@ -116,3 +116,19 @@ exit:
     free(dev_key);
     return rv;
 }
+
+int hosts_accesscontroller_allow_old_host(const cstring_t phy_address) {
+    int rv = -1;
+    bool ok = false;
+    char* dev_key = NULL;
+
+    dev_key = gmap_devices_findByMac(phy_address);
+    when_null_trace(dev_key, exit, ERROR, "No device for %s", phy_address);
+    ok = gmap_device_clearTag(dev_key, "wanblock", NULL, gmap_traverse_this);
+    when_false_trace(ok, exit, ERROR, "Error clearing wanblock tag on %s %s", dev_key, phy_address);
+    rv = 0;
+
+exit:
+    free(dev_key);
+    return rv;
+}

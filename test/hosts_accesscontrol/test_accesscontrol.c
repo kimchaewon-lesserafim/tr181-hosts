@@ -283,6 +283,8 @@ void hosts_ac_create_delete_schedules(void** state) {
 }
 
 void hosts_ac_transactions(void** state) {
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:01:02", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_blockHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
     mock_host_controller_expect_allowHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
 
     amxd_trans_t ac_trans;
@@ -307,6 +309,38 @@ void hosts_ac_transactions(void** state) {
 
     amxd_trans_clean(&ac_trans);
     amxd_trans_clean(&schedule_trans);
+
+    test_handle_events();
+}
+
+void hosts_ac_change_mac(void** state) {
+
+    mock_host_controller_expect_blockHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
+
+    amxd_trans_t ac_trans;
+    amxd_trans_init(&ac_trans);
+    amxd_trans_t ac_trans_2;
+    amxd_trans_init(&ac_trans_2);
+
+    amxd_trans_select_pathf(&ac_trans, "Hosts.AccessControl.3.");
+    amxd_trans_set_attr(&ac_trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(bool, &ac_trans, "Enable", true);
+    amxd_trans_set_value(cstring_t, &ac_trans, "AccessPolicy", "Allow");
+    amxd_trans_set_value(cstring_t, &ac_trans, "PhysAddress", "15:00:20:0E:7D:06");
+    amxd_trans_apply(&ac_trans, &dm);
+
+    test_handle_events();
+
+    mock_host_controller_expect_allowHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_blockHost("6C:02:E0:0C:20:E3", "the_key", "wanblock", NULL, gmap_traverse_this);
+
+    amxd_trans_select_pathf(&ac_trans_2, "Hosts.AccessControl.3.");
+    amxd_trans_set_attr(&ac_trans_2, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(cstring_t, &ac_trans_2, "PhysAddress", "6C:02:E0:0C:20:E3");
+    amxd_trans_apply(&ac_trans_2, &dm);
+
+    amxd_trans_clean(&ac_trans);
+    amxd_trans_clean(&ac_trans_2);
 
     test_handle_events();
 }

@@ -76,6 +76,7 @@ int main(void) {
         cmocka_unit_test(hosts_block_allow_success),
         cmocka_unit_test(hosts_ac_create_delete_schedules),
         cmocka_unit_test(hosts_ac_transactions),
+        cmocka_unit_test(hosts_ac_change_mac),
     };
     return cmocka_run_group_tests(AccessControltests, test_setup, test_teardown);
 }

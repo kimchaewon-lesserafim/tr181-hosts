@@ -73,6 +73,7 @@ extern "C"
 
 int hosts_accesscontroller_block_host(const cstring_t phy_address);
 int hosts_accesscontroller_allow_host(const cstring_t phy_address);
+int hosts_accesscontroller_allow_old_host(const cstring_t phy_address);
 
 #ifdef __cplusplus
 }
