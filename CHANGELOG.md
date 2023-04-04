@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.20 - 2023-04-04(12:23:55 +0000)
+
+### Fixes
+
+- Hosts-manager does not update its AccessControl policy when the mac address is updated
+
 ## Release v0.1.19 - 2023-03-20(11:27:37 +0000)
 
 ### Fixes
