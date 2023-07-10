@@ -65,6 +65,7 @@
 
 #include <gmap/gmap.h>
 #include <stdio.h>
+#include <string.h>
 #include <debug/sahtrace_macros.h>
 
 #define ME "hosts-dm-ac"
@@ -105,61 +106,6 @@ exit:
     return rv;
 }
 
-static int check_schedule_overlap(amxd_object_t* schedule, amxc_var_t* args) {
-    int rv = 0;
-    int day_number = 7;
-    int new_day_number = 7;
-    int duration = 0;
-    int new_duration = 0;
-    int start = 0;
-    int new_start = 0;
-    int end = 0;
-    int new_end = 0;
-    amxc_string_t day;
-    amxc_string_t starttime;
-    amxc_string_t new_starttime;
-    amxc_string_init(&day, 0);
-    amxc_string_init(&starttime, 0);
-    amxc_string_init(&new_starttime, 0);
-
-    amxc_string_setf(&day, "%s", GET_CHAR(args, "Day"));
-    new_day_number = day_string_to_number(&day);
-    amxc_string_setf(&day, "%s", GET_CHAR(amxd_object_get_param_value(schedule, "Day"), NULL));
-    day_number = day_string_to_number(&day);
-    amxc_string_setf(&starttime, "%s", GET_CHAR(amxd_object_get_param_value(schedule, "StartTime"), NULL));
-    amxc_string_setf(&new_starttime, "%s", GET_CHAR(args, "StartTime"));
-
-    duration = amxd_object_get_value(int32_t, schedule, "Duration", NULL);
-    new_duration = GET_INT32(args, "Duration");
-
-    if(new_day_number == day_number) {
-        start = time_string_to_minutes(amxc_string_get(&starttime, 0));
-        when_false_trace((start >= 0), exit, ERROR, "Time is not formed as expected");
-        new_start = time_string_to_minutes(amxc_string_get(&new_starttime, 0));
-        when_false_trace((new_start >= 0), exit, ERROR, "Time is not formed as expected");
-        if(duration == 0) {
-            end = (24 * 60);
-        } else {
-            end = start + (duration / 60);
-        }
-        if(new_duration == 0) {
-            new_end = (24 * 60);
-        } else {
-            new_end = new_start + (new_duration / 60);
-        }
-
-        if(((start <= new_start) && (new_start <= end)) || ((start <= new_end) && (new_end <= end)) || ((new_start <= start) && (start <= new_end)) || ((new_start <= end) && (end <= new_end))) {
-            rv = 1;
-        }
-    }
-
-    SAH_TRACEZ_INFO(ME, "Time schedules: Day %i - %i & Time: %s - %s & Duration %i - %i", new_day_number, day_number, amxc_string_get(&new_starttime, 0), amxc_string_get(&starttime, 0), new_duration, duration);
-exit:
-    amxc_string_clean(&day);
-    amxc_string_clean(&starttime);
-    amxc_string_clean(&new_starttime);
-    return rv;
-}
 static int check_schedule_active(amxd_object_t* schedule, struct tm* now) {
     int rv = 0;
     int day_number = 7;
@@ -191,26 +137,25 @@ static int check_schedule_active(amxd_object_t* schedule, struct tm* now) {
         }
     }
 
-    SAH_TRACEZ_INFO(ME, "minutes since midnight: time-start, time-end, time-now : %i -> %i -- %i", start, end, now_time);
+    SAH_TRACEZ_INFO(ME, "minutes since midnight: time-start, time-end, time-now : %d -> %d -- %d", start, end, now_time);
 exit:
     amxc_string_clean(&day);
     return rv;
 }
 
-static int enforce_ac(const cstring_t phy_address) {
+static int enforce_ac(const cstring_t phy_address, const bool force) {
     int rv = 0;
     amxd_object_t* ac_obj = NULL;
     amxd_object_t* temp_obj = NULL;
-    amxc_string_t allow;
+    amxd_object_t* schedule_obj = NULL;
     amxc_var_t schedule;
     amxc_ts_t now;
     struct tm tmp;
-    int enforce = 0;
+    bool allow_access = false;
+    bool current_access = true;
     const cstring_t policy = NULL;
 
     amxc_var_init(&schedule);
-    amxc_string_init(&allow, 0);
-    amxc_string_setf(&allow, "Allow");
 
     ac_obj = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
     when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
@@ -220,86 +165,45 @@ static int enforce_ac(const cstring_t phy_address) {
     amxc_ts_to_tm_local(&now, &tmp);
 
     policy = GET_CHAR(amxd_object_get_param_value(ac_obj, "AccessPolicy"), NULL);
+    current_access = amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL);
 
     if(false == amxd_object_get_value(bool, ac_obj, "Enable", NULL)) {
-        if(false == amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL)) {
+        // If accesscontrol is disabled -> always allow
+        allow_access = true;
+    } else if(strcmp(policy, "Allow") != 0) {
+        // When AccessPolicy is "Deny" -> always block
+        allow_access = false;
+    } else {
+        // When no schedule exists or all schedules are disabled -> always allow
+        allow_access = true;
+        amxd_object_for_each(instance, it, temp_obj) {
+            // Otherwise -> block, except within the scheduled times
+            allow_access = false;
+            schedule_obj = amxc_container_of(it, amxd_object_t, it);
+            if((amxd_object_get_value(bool, schedule_obj, "Enable", NULL)) && (check_schedule_active(schedule_obj, &tmp) != 0)) {
+                allow_access = true;
+                break;
+            }
+        }
+    }
+
+    // Allow or block access based on previously determined conditions
+    // If current_access is already what it should be, do not update it unless the force parameter is set (used when the address is changed)
+    if((allow_access != current_access) || force) {
+        if(allow_access) {
             rv = hosts_accesscontroller_allow_host(phy_address);
             when_failed_trace(rv, exit, ERROR, "Allow Host PhysAddress: %s - %i!", phy_address, rv);
+        } else {
+            rv = hosts_accesscontroller_block_host(phy_address);
+            when_failed_trace(rv, exit, ERROR, "Block Host PhysAddress: %s - %i!", phy_address, rv);
         }
-        goto exit;
-    }
-
-    if(amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL)) {
-        enforce += 2;
-    }
-
-    if(amxc_string_search(&allow, policy, 0) != 0) {
-        enforce += 1;
-    }
-
-    amxd_object_for_each(instance, it, temp_obj) {
-        amxd_object_t* schedule_obj = amxc_container_of(it, amxd_object_t, it);
-        rv = check_schedule_active(schedule_obj, &tmp);
-        if((rv != 0) && (amxd_object_get_value(bool, schedule_obj, "Enable", NULL))) {
-            enforce += 4;
-            break;
-        }
-    }
-
-    switch(enforce) {
-    case 1: // AccessPolicy = "DENY"  1 + CurrentAccess = "false" 0 + ScheduleActive = "false" 0
-    case 4: // AccessPolicy = "ALLOW" 0 + CurrentAccess = "false" 0 + ScheduleActive = "true"  4
-        rv = hosts_accesscontroller_allow_host(phy_address);
-        when_failed_trace(rv, exit, ERROR, "Allow Host PhysAddress: %s - %i!", phy_address, rv);
-        break;
-    case 2: // AccessPolicy = "ALLOW" 0 + CurrentAccess = "true" 2 + ScheduleActive = "false" 0
-    case 7: // AccessPolicy = "DENY"  1 + CurrentAccess = "true" 2 + ScheduleActive = "true"  4
-        rv = hosts_accesscontroller_block_host(phy_address);
-        when_failed_trace(rv, exit, ERROR, "Block Host PhysAddress: %s - %i!", phy_address, rv);
-        break;
-    default:
-        break;
     }
 
 exit:
     amxc_var_clean(&schedule);
-    amxc_string_clean(&allow);
-    return 0;
+    return rv;
 }
 
-static int set_ac_commands(const cstring_t phy_address) {
-    amxc_string_t allow;
-    amxc_string_t allow_cmd;
-    amxc_string_t block_cmd;
-    amxd_object_t* ac_obj = NULL;
-    const cstring_t policy = NULL;
-
-    amxc_string_init(&allow_cmd, 0);
-    amxc_string_init(&block_cmd, 0);
-    amxc_string_init(&allow, 0);
-
-    ac_obj = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
-    when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
-
-    policy = GET_CHAR(amxd_object_get_param_value(ac_obj, "AccessPolicy"), NULL);
-
-    amxc_string_setf(&allow, "Allow");
-    amxc_string_setf(&allow_cmd, "ubus call Hosts allowHost '{\\\"PhysAddress\\\":\\\"%s\\\"}'", phy_address);
-    amxc_string_setf(&block_cmd, "ubus call Hosts blockHost '{\\\"PhysAddress\\\":\\\"%s\\\"}'", phy_address);
-
-    if(amxc_string_search(&allow, policy, 0) == 0) {
-        amxd_object_set_value(cstring_t, ac_obj, "StartCommand", amxc_string_get(&allow_cmd, 0));
-        amxd_object_set_value(cstring_t, ac_obj, "EndCommand", amxc_string_get(&block_cmd, 0));
-    } else {
-        amxd_object_set_value(cstring_t, ac_obj, "StartCommand", amxc_string_get(&block_cmd, 0));
-        amxd_object_set_value(cstring_t, ac_obj, "EndCommand", amxc_string_get(&allow_cmd, 0));
-    }
-    amxc_string_clean(&allow_cmd);
-    amxc_string_clean(&block_cmd);
-    amxc_string_clean(&allow);
-exit:
-    return 0;
-}
 static int set_ac_parameters(amxd_object_t* ac_obj, bool active, const cstring_t HostName) {
     int rv = 0;
     amxd_trans_t trans;
@@ -404,8 +308,7 @@ void _ac_event_ac_added(UNUSED const cstring_t const event_name,
                         const amxc_var_t* const event_data,
                         UNUSED void* const priv) {
     const cstring_t phy_address = GETP_CHAR(event_data, "parameters.PhysAddress");
-    set_ac_commands(phy_address);
-    enforce_ac(phy_address);
+    enforce_ac(phy_address, false);
 }
 
 void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
@@ -424,12 +327,10 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
 
     enable = amxd_object_get_value(bool, ac_obj, "Enable", NULL);
     old_phy_address = GETP_CHAR(event_data, "parameters.PhysAddress.from");
-    set_ac_commands(new_phy_address);
 
     if((old_phy_address != NULL)) {
         if(!(amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL))) {
-            hosts_accesscontroller_allow_old_host(old_phy_address);
-            hosts_accesscontroller_block_host(new_phy_address);
+            hosts_accesscontroller_allow_host_in_gmap(old_phy_address);
         }
         hosts_scheduler_remove_all_ac_schedules(old_phy_address);
     }
@@ -439,7 +340,7 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
         hosts_scheduler_add_all_ac_schedules(ac_obj);
     }
 
-    enforce_ac(new_phy_address);
+    enforce_ac(new_phy_address, (old_phy_address != NULL));
     amxc_var_clean(&accesscontrol);
 }
 
@@ -453,6 +354,7 @@ void _ac_event_ac_removed(UNUSED const cstring_t const event_name,
     if(!currect_access) {
         hosts_accesscontroller_allow_host(phy_address);
     }
+    enforce_ac(phy_address, false);
 }
 
 void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
@@ -465,15 +367,13 @@ void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
 
     hosts_scheduler_add_schedule(schedule_obj);
 
-    enforce_ac(phy_address);
+    enforce_ac(phy_address, false);
 }
 void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
                                 const amxc_var_t* const event_data,
                                 UNUSED void* const priv) {
-    const cstring_t day = NULL;
-    const cstring_t starttime = NULL;
     const cstring_t phy_address = NULL;
-    amxc_var_t* duration = NULL;
+    const cstring_t schedule_alias = NULL;
     amxc_var_t* data = NULL;
     amxc_var_t schedule;
     amxd_object_t* schedule_obj = amxd_dm_findf(hosts_manager_get_dm(), "%s.", GET_CHAR(event_data, "path"));
@@ -483,25 +383,15 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
     amxd_object_get_params(schedule_obj, &schedule, amxd_dm_access_public);
 
     phy_address = GET_CHAR(amxd_object_get_param_value(ac_obj, "PhysAddress"), NULL);
-    duration = GETP_ARG(event_data, "parameters.Duration");
-    day = GETP_CHAR(event_data, "parameters.Day.from");
-    starttime = GETP_CHAR(event_data, "parameters.StartTime.from");
+    schedule_alias = GETP_CHAR(event_data, "parameters.Alias.from");
 
-    if(duration != NULL) {
-        data = GET_ARG(&schedule, "Duration");
-        amxc_var_set(int32_t, data, GETP_INT32(event_data, "parameters.Duration.from"));
-    }
-    if(day != NULL) {
-        data = GET_ARG(&schedule, "Day");
-        amxc_var_set(cstring_t, data, day);
-    }
-    if(starttime != NULL) {
-        data = GET_ARG(&schedule, "StartTime");
-        amxc_var_set(cstring_t, data, starttime);
+    if(schedule_alias != NULL) {
+        data = GET_ARG(&schedule, "Alias");
+        amxc_var_set(cstring_t, data, schedule_alias);
     }
     hosts_scheduler_change_schedule(schedule_obj, &schedule);
 
-    enforce_ac(phy_address);
+    enforce_ac(phy_address, false);
     amxc_var_clean(&schedule);
 }
 
@@ -519,7 +409,7 @@ void _ac_event_schedule_removed(UNUSED const cstring_t const event_name,
 
     schedule = GETP_ARG(event_data, "parameters");
     hosts_scheduler_remove_ac_schedule(ac_obj, schedule);
-    enforce_ac(phy_address);
+    enforce_ac(phy_address, false);
 }
 
 // Validation Function
@@ -531,16 +421,10 @@ amxd_status_t _check_schedule(amxd_object_t* object,
                               UNUSED void* priv) {
     amxd_status_t status = amxd_status_unknown_error;
     int rv = 0;
-    int schedule_index = 0;
-    int schedule_obj_index = 0;
-    bool schedule_obj_status = false;
     bool duration_limit = false;
-    amxd_object_t* temp_obj = NULL;
     amxc_var_t schedule;
     amxc_var_init(&schedule);
 
-    temp_obj = amxd_object_findf(object, ".^");
-    schedule_index = amxd_object_get_index(object);
     amxd_object_get_params(object, &schedule, amxd_dm_access_public);
 
     if(false == GET_BOOL(&schedule, "Enable")) {
@@ -549,19 +433,6 @@ amxd_status_t _check_schedule(amxd_object_t* object,
     }
     rv = time_string_to_minutes(GET_CHAR(&schedule, "StartTime"));
     when_false_trace((rv >= 0), exit, ERROR, "Time is not formed as expected");
-
-    amxd_object_for_each(instance, it, temp_obj) {
-        amxd_object_t* schedule_obj = amxc_container_of(it, amxd_object_t, it);
-
-        schedule_obj_status = amxd_object_get_value(bool, schedule_obj, "Enable", NULL);
-        schedule_obj_index = amxd_object_get_index(schedule_obj);
-
-        if((true == schedule_obj_status) && (schedule_obj_index != schedule_index)) {
-            SAH_TRACEZ_INFO(ME, "Checking overlap between %i and %i", schedule_obj_index, schedule_index);
-            rv = check_schedule_overlap(schedule_obj, &schedule);
-            when_failed_trace(rv, exit, ERROR, "Active overlap detected between %s and %s", GET_CHAR(&schedule, "Alias"), GET_CHAR(amxd_object_get_param_value(schedule_obj, "Alias"), NULL));
-        }
-    }
 
     duration_limit = check_duration_limit(&schedule);
     when_false_trace(duration_limit, exit, ERROR, "Duration limit is not allowed!");
@@ -583,7 +454,7 @@ amxd_status_t _blockHost(UNUSED amxd_object_t* object,
     rv = hosts_accesscontroller_block_host(phy_address);
     SAH_TRACEZ_ERROR(ME, "_blockHost PhysAddress: %s - %i!", phy_address, rv);
 exit:
-    return 0;
+    return rv == 0 ? amxd_status_ok : amxd_status_unknown_error;
 }
 
 amxd_status_t _allowHost(UNUSED amxd_object_t* object,
@@ -596,7 +467,7 @@ amxd_status_t _allowHost(UNUSED amxd_object_t* object,
     rv = hosts_accesscontroller_allow_host(phy_address);
     SAH_TRACEZ_ERROR(ME, "_allowHost PhysAddress: %s - %i!", phy_address, rv);
 exit:
-    return 0;
+    return rv == 0 ? amxd_status_ok : amxd_status_unknown_error;
 }
 
 amxd_status_t _scheduleAccessControl(UNUSED amxd_object_t* object,

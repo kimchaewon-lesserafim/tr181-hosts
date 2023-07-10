@@ -60,6 +60,7 @@
 
 #include "hosts_manager.h"
 #include "hosts_scheduler.h"
+#include "hosts_accesscontroller.h"
 
 #include <amxm/amxm.h>
 #include <amxd/amxd_dm.h>
@@ -95,10 +96,9 @@ static int get_scheduler_info(amxd_object_t* ac_obj, amxc_var_t* schedule) {
     ac_enable = GET_BOOL(&accesscontrol, "Enable");
     schedule_enable = GET_BOOL(schedule, "Enable");
 
-
-    amxc_var_add_key(cstring_t, schedule, "StartCommand", GET_CHAR(&accesscontrol, "StartCommand"));
+    amxc_var_add_key(cstring_t, schedule, "Alias", GET_CHAR(&accesscontrol, "Alias"));
+    amxc_var_add_key(cstring_t, schedule, "AccessPolicy", GET_CHAR(&accesscontrol, "AccessPolicy"));
     amxc_var_add_key(cstring_t, schedule, "PhysAddress", GET_CHAR(&accesscontrol, "PhysAddress"));
-    amxc_var_add_key(cstring_t, schedule, "EndCommand", GET_CHAR(&accesscontrol, "EndCommand"));
     amxc_var_add_key(bool, schedule, "Enable", (schedule_enable && ac_enable));
 
     amxc_var_clean(&accesscontrol);
@@ -128,7 +128,7 @@ static int hosts_scheduler_reset(const char* name) {
     amxc_var_init(&var);
     amxc_var_init(&ret);
     amxc_var_set_type(&var, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_new_key_cstring_t(&var, "name", name);
+    amxc_var_add_new_key_cstring_t(&var, "Alias", name);
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-reset", &var, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-reset from '%s' failed", scheduler.controller);
@@ -148,6 +148,7 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxc_var_t lcontrollers;
     amxc_var_t var;
     amxc_var_t ret;
+    amxm_module_t* mod = NULL;
 
     const char* mod_dir = GETP_CHAR(&parser->config, "hosts-manager.mod-dir");
 
@@ -184,6 +185,11 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     when_failed_trace(rv, exit, ERROR, "hosts_scheduler_reset  ");
 
     amxd_object_for_all(scheduler.hosts, ".AccessControl.*.Schedule.*", add_schedule, NULL);
+
+    // Load modules
+    amxm_module_register(&mod, NULL, "host-scheduler");
+    amxm_module_add_function(mod, "ac-start-interval", hosts_accesscontroller_start_interval_wrapper);
+    amxm_module_add_function(mod, "ac-end-interval", hosts_accesscontroller_end_interval_wrapper);
 
 exit:
     amxc_string_clean(&mod_path);
@@ -235,7 +241,7 @@ int hosts_scheduler_remove_all_ac_schedules(const char* PhysAddress) {
     amxc_var_init(&ret);
 
     amxc_var_set_type(&var, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_new_key_cstring_t(&var, "name", PhysAddress);
+    amxc_var_add_new_key_cstring_t(&var, "Alias", PhysAddress);
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-reset", &var, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-reset from '%s' failed", scheduler.controller);

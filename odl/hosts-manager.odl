@@ -35,7 +35,7 @@
         hosts-scheduler = 200,
         hosts-dm-ac = 200,
         hosts-ac = 200,
-        scheduler-crontab = 200
+        scheduler-amxp = 200
     };
     // PCM
     pcm_svc_config = {

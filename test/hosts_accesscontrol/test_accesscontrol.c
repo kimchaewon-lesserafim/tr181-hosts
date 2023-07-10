@@ -74,6 +74,8 @@
 #include "../common/common_functions.h"
 #include "test_accesscontrol.h"
 
+#include <amxm/amxm.h>
+
 #define MOCK_TEST_ODL "mock_test.odl"
 #define MOCK_HOSTS_ODL "mock_hosts_scheduler.odl"
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
@@ -84,6 +86,9 @@ static amxo_parser_t parser;
 static amxb_bus_ctx_t* bus_ctx = NULL;
 static gmap_query_t query = {0};
 
+// NOTE:
+//  now() has been mocked and will return a time of 0, aka: Thursday January 1, 1970 at 00:00
+
 int test_setup(UNUSED void** state) {
     amxd_object_t* root_obj = NULL;
 
@@ -92,7 +97,6 @@ int test_setup(UNUSED void** state) {
 
     mock_host_controller_expect_blockHost("80:E8:2C:2E:7D:01", "the_key", "wanblock", NULL, gmap_traverse_this);
     mock_host_controller_expect_blockHost("80:E8:2C:2E:00:02", "the_key", "wanblock", NULL, gmap_traverse_this);
-    mock_host_controller_expect_blockHost("80:E8:2C:2E:01:02", "the_key", "wanblock", NULL, gmap_traverse_this);
 
     sahTraceOpen("test", TRACE_TYPE_STDERR);
     sahTraceSetLevel(TRACE_LEVEL_ERROR);
@@ -144,20 +148,44 @@ int test_teardown(UNUSED void** state) {
 }
 
 void hosts_block_allow_success(void** state) {
-    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);
-    mock_host_controller_expect_allowHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);    // Block on request
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);    // Allow on request
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);    // Re block, as is decided by the schedule
     amxc_var_t host;
     amxc_var_init(&host);
 
     amxc_var_set_type(&host, AMXC_VAR_ID_HTABLE);
     amxc_var_add_key(cstring_t, &host, "PhysAddress", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &host, "AccessPolicy", "Allow");
 
-    assert_int_equal(_blockHost(NULL, NULL, &host, NULL), 0);
-    assert_int_equal(_allowHost(NULL, NULL, &host, NULL), 0);
+    assert_int_equal(_blockHost(NULL, NULL, &host, NULL), 0);   // Block request
+    assert_int_equal(_allowHost(NULL, NULL, &host, NULL), 0);   // Allow request
 
     test_handle_events();
     amxc_var_clean(&host);
+}
 
+void host_test_callback_allow_block(void** state) {
+    amxc_var_t args;
+    amxc_var_t ret;
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, &args, "PhysAddress", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "AccessPolicy", "Allow");
+    amxc_var_add_key(uint32_t, &args, "ActiveScheduleCounter", 0);
+
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this); // Allow on request
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this); // Block on request
+
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);        // Allow request
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);        // Allow request, ignored as it's already active
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-end-interval", &args, &ret), 0);          // Block request, ignored as it's still active
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-end-interval", &args, &ret), 0);          // Block request
+
+    test_handle_events();
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
 }
 
 void hosts_ac_create_delete_accesscontrol(void** state) {
@@ -247,12 +275,13 @@ void hosts_ac_create_delete_schedules(void** state) {
     test_handle_events();
 
 //Can remove schedule
+    mock_host_controller_expect_allowHost("15:E8:2C:2E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
     assert_int_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
     test_handle_events();
 // Duplicate
     assert_int_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
-    assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
+    assert_int_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
 //Remove with wrong data
     data = GET_ARG(&schedule, "PhysAddress");
@@ -283,9 +312,7 @@ void hosts_ac_create_delete_schedules(void** state) {
 }
 
 void hosts_ac_transactions(void** state) {
-    mock_host_controller_expect_allowHost("80:E8:2C:2E:01:02", "the_key", "wanblock", NULL, gmap_traverse_this);
-    mock_host_controller_expect_blockHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
-    mock_host_controller_expect_allowHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_blockHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);    // Requesting AccessPolicy to be "Deny" will disable access completely
 
     amxd_trans_t ac_trans;
     amxd_trans_init(&ac_trans);
@@ -314,33 +341,54 @@ void hosts_ac_transactions(void** state) {
 }
 
 void hosts_ac_change_mac(void** state) {
-
-    mock_host_controller_expect_blockHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
-
     amxd_trans_t ac_trans;
     amxd_trans_init(&ac_trans);
-    amxd_trans_t ac_trans_2;
-    amxd_trans_init(&ac_trans_2);
 
-    amxd_trans_select_pathf(&ac_trans, "Hosts.AccessControl.3.");
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:7D:01", "the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_host_controller_expect_blockHost("6C:02:E0:0C:20:E3", "the_key", "wanblock", NULL, gmap_traverse_this);
+
+    amxd_trans_select_pathf(&ac_trans, "Hosts.AccessControl.1.");
     amxd_trans_set_attr(&ac_trans, amxd_tattr_change_ro, true);
-    amxd_trans_set_value(bool, &ac_trans, "Enable", true);
-    amxd_trans_set_value(cstring_t, &ac_trans, "AccessPolicy", "Allow");
-    amxd_trans_set_value(cstring_t, &ac_trans, "PhysAddress", "15:00:20:0E:7D:06");
+    amxd_trans_set_value(cstring_t, &ac_trans, "PhysAddress", "6C:02:E0:0C:20:E3");
     amxd_trans_apply(&ac_trans, &dm);
+
+    amxd_trans_clean(&ac_trans);
+
+    test_handle_events();
+}
+
+void hosts_ac_deny_address(void** state) {
+
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:00:02", "the_key", "wanblock", NULL, gmap_traverse_this);    // Selecting a schedule that is active at unix epoch of 0 ensures the schedule is actuve during the next step
+
+    amxd_trans_t schedule_trans;
+    amxd_trans_init(&schedule_trans);
+    amxd_trans_t ac_trans;
+    amxd_trans_init(&ac_trans);
+
+    amxd_trans_select_pathf(&schedule_trans, "Hosts.AccessControl.2.Schedule.1.");
+    amxd_trans_set_attr(&schedule_trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(bool, &schedule_trans, "Enable", true);
+    amxd_trans_set_value(cstring_t, &schedule_trans, "Day", "Thursday");
+    amxd_trans_set_value(cstring_t, &schedule_trans, "StartTime", "00:00");
+    amxd_trans_set_value(int32_t, &schedule_trans, "Duration", 600);
+    amxd_trans_apply(&schedule_trans, &dm);
+
+    amxd_trans_clean(&schedule_trans);
 
     test_handle_events();
 
-    mock_host_controller_expect_allowHost("15:00:20:0E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
-    mock_host_controller_expect_blockHost("6C:02:E0:0C:20:E3", "the_key", "wanblock", NULL, gmap_traverse_this);
+// -----
 
-    amxd_trans_select_pathf(&ac_trans_2, "Hosts.AccessControl.3.");
-    amxd_trans_set_attr(&ac_trans_2, amxd_tattr_change_ro, true);
-    amxd_trans_set_value(cstring_t, &ac_trans_2, "PhysAddress", "6C:02:E0:0C:20:E3");
-    amxd_trans_apply(&ac_trans_2, &dm);
+    mock_host_controller_expect_blockHost("80:E8:2C:2E:00:02", "the_key", "wanblock", NULL, gmap_traverse_this);    // Requesting AccessPolicy to be "Deny" will disable access completely
+
+    amxd_trans_select_pathf(&ac_trans, "Hosts.AccessControl.2.");
+    amxd_trans_set_attr(&ac_trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(bool, &ac_trans, "Enable", true);
+    amxd_trans_set_value(cstring_t, &ac_trans, "AccessPolicy", "Deny");
+    amxd_trans_apply(&ac_trans, &dm);
 
     amxd_trans_clean(&ac_trans);
-    amxd_trans_clean(&ac_trans_2);
 
     test_handle_events();
 }

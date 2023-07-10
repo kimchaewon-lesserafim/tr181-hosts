@@ -21,7 +21,7 @@
         *
         * @version 1.0
         */
-        %protected csv_string SupportedSchedulerControllers = "mod-scheduler-crontab";
+        %protected csv_string SupportedSchedulerControllers = "mod-scheduler-amxp";
 
         /**
         * Configures the module that should be used to apply this Hosts configuration 
@@ -29,7 +29,7 @@
         *
         * @version 1.0
         */
-        %persistent %protected string SchedulerController = "mod-scheduler-crontab" {
+        %persistent %protected string SchedulerController = "mod-scheduler-amxp" {
             on action validate call check_is_empty_or_in "Hosts.SupportedSchedulerControllers";
         }
 

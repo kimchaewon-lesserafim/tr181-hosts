@@ -104,7 +104,7 @@
 						parameter 'Duration' = 0 {
 							userflags  %upc;
 						}
-						parameter 'Day' = "Friday" {
+						parameter 'Day' = "Monday" {
 							userflags  %upc;
 						}
 					}
@@ -118,7 +118,21 @@
 						parameter 'Duration' = 240 {
 							userflags  %upc;
 						}
-						parameter 'Day' = "Saturday" {
+						parameter 'Day' = "Tuesday" {
+							userflags  %upc;
+						}
+					}
+					instance add(5, 'cpe-Schedule-5', 'Alias' = "cpe-Schedule-5") {
+						parameter 'Enable' = true {
+							userflags  %upc;
+						}
+						parameter 'StartTime' = "08:45" {
+							userflags  %upc;
+						}
+						parameter 'Duration' = 240 {
+							userflags  %upc;
+						}
+						parameter 'Day' = "Wednesday" {
 							userflags  %upc;
 						}
 					}

@@ -73,7 +73,13 @@ extern "C"
 
 int hosts_accesscontroller_block_host(const cstring_t phy_address);
 int hosts_accesscontroller_allow_host(const cstring_t phy_address);
-int hosts_accesscontroller_allow_old_host(const cstring_t phy_address);
+int hosts_accesscontroller_allow_host_in_gmap(const cstring_t phy_address);
+int hosts_accesscontroller_start_interval_wrapper(const char* function_name,
+                                                  amxc_var_t* args,
+                                                  amxc_var_t* ret);
+int hosts_accesscontroller_end_interval_wrapper(const char* function_name,
+                                                amxc_var_t* args,
+                                                amxc_var_t* ret);
 
 #ifdef __cplusplus
 }

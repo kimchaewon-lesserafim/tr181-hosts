@@ -64,6 +64,7 @@
 #include "gmap/gmap_device.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include <debug/sahtrace_macros.h>
 
@@ -95,8 +96,6 @@ exit:
 
 int hosts_accesscontroller_allow_host(const cstring_t phy_address) {
     int rv = -1;
-    bool ok = false;
-    char* dev_key = NULL;
     amxd_object_t* accesscontrol_object = NULL;
 
     accesscontrol_object = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
@@ -105,19 +104,13 @@ int hosts_accesscontroller_allow_host(const cstring_t phy_address) {
     rv = amxd_object_set_value(bool, accesscontrol_object, "CurrentAccess", true);
     when_failed_trace(rv, exit, ERROR, "_allowHost PhysAddress: %s - %i!", phy_address, rv);
 
-    rv = -1;
-    dev_key = gmap_devices_findByMac(phy_address);
-    when_null_trace(dev_key, exit, ERROR, "No device for %s", phy_address);
-    ok = gmap_device_clearTag(dev_key, "wanblock", NULL, gmap_traverse_this);
-    when_false_trace(ok, exit, ERROR, "Error clearing wanblock tag on %s %s", dev_key, phy_address);
-    rv = 0;
+    rv = hosts_accesscontroller_allow_host_in_gmap(phy_address);
 
 exit:
-    free(dev_key);
     return rv;
 }
 
-int hosts_accesscontroller_allow_old_host(const cstring_t phy_address) {
+int hosts_accesscontroller_allow_host_in_gmap(const cstring_t phy_address) {
     int rv = -1;
     bool ok = false;
     char* dev_key = NULL;
@@ -130,5 +123,65 @@ int hosts_accesscontroller_allow_old_host(const cstring_t phy_address) {
 
 exit:
     free(dev_key);
+    return rv;
+}
+
+static int host_accesscontroller_allow(amxc_var_t* args) {
+    int rv = 0;
+    const char* phys_address = GET_CHAR(args, "PhysAddress");
+    uint32_t counter = GET_UINT32(args, "ActiveScheduleCounter");
+
+    // If counter is zero, no other schedule is already active, allow access
+    if(0 == counter) {
+        rv = hosts_accesscontroller_allow_host(phys_address);
+    }
+
+    if(counter < UINT32_MAX) {
+        counter++;
+    }
+    amxc_var_set(uint32_t, GET_ARG(args, "ActiveScheduleCounter"), counter);
+    return rv;
+}
+
+static int host_accesscontroller_block(amxc_var_t* args) {
+    int rv = 0;
+    const char* phys_address = GET_CHAR(args, "PhysAddress");
+    uint32_t counter = GET_UINT32(args, "ActiveScheduleCounter");
+
+    if(counter > 0) {
+        counter--;
+    }
+
+    // If counter is zero, this was the last active schedule, block access
+    if(0 == counter) {
+        rv = hosts_accesscontroller_block_host(phys_address);
+    }
+    amxc_var_set(uint32_t, GET_ARG(args, "ActiveScheduleCounter"), counter);
+    return rv;
+}
+
+int hosts_accesscontroller_start_interval_wrapper(UNUSED const char* function_name,
+                                                  amxc_var_t* args,
+                                                  UNUSED amxc_var_t* ret) {
+    int rv = -1;
+    const char* access_policy = GET_CHAR(args, "AccessPolicy");
+    if(strcmp(access_policy, "Allow") == 0) {
+        rv = host_accesscontroller_allow(args);
+    } else {
+        rv = host_accesscontroller_block(args);
+    }
+    return rv;
+}
+
+int hosts_accesscontroller_end_interval_wrapper(UNUSED const char* function_name,
+                                                amxc_var_t* args,
+                                                UNUSED amxc_var_t* ret) {
+    int rv = -1;
+    const char* access_policy = GET_CHAR(args, "AccessPolicy");
+    if(strcmp(access_policy, "Allow") == 0) {
+        rv = host_accesscontroller_block(args);
+    } else {
+        rv = host_accesscontroller_allow(args);
+    }
     return rv;
 }

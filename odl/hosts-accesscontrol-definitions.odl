@@ -41,7 +41,7 @@
              *
              * @version 1.0
              */
-            string HostName{
+            %persistent string HostName{
                 on action validate call check_maximum_length 256;
             }
             /**
@@ -61,20 +61,6 @@
             %protected bool CurrentAccess = true;
 
             /**
-             * Stored Command called by the scheduler to start the schedule.
-             *
-             * @version 1.0
-             */
-            %protected string StartCommand;
-
-            /**
-             * Stored Command called by the scheduler to end the schedule.
-             *
-             * @version 1.0
-             */
-            %protected string EndCommand;
-
-            /**
              * Allows or denies access for a device.
              * If AccessPolicy is set to "Allow", device access is allowed based on the Schedule objects.
              * Access is enabled if there is no Schedule object defined.
@@ -85,7 +71,7 @@
              *
              * @version 1.0
              */
-            %persistent string AccessPolicy = "Deny"{
+            %persistent string AccessPolicy = "Allow"{
                 userflags %upc;
                 on action validate call check_enum
                     ["Allow", "Deny"];
@@ -124,10 +110,9 @@
 
                 /**
                  * Comma-separated list of strings, the days for which access is enabled.
-                 * NOTE: Today we only support 1 value here.
                  * @version 1.0
                  */
-                %persistent string Day = "Monday"{
+                %persistent csv_string Day = "Monday"{
                     userflags %upc;
                     on action validate call check_enum
                         ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -135,7 +120,7 @@
                 /**
                  * Start time of the enable schedule in hh:mm format. [hh] refers to a zero-padded hour between 00 and 23. [mm] refers to a zero-padded minute between 00 and 59.
                  * Start time is in local time zone. Possible patterns:
-                 *     <Empty> (an empty string)
+                 *     <Empty> (an empty string) - (Not currently supported)
                  *     ([01][0-9]|2[0-3]):[0-5][0-9]
                  * 
                  * @version 1.0
@@ -147,7 +132,7 @@
                 }
                 /**
                  * The duration, in seconds, which the access is enabled.
-                 * If the StartTime is not defined, duration is the total time access is allowed during a calendar day.
+                 * If the StartTime is not defined, duration is the total time access is allowed during a calendar day. (Not currently supported)
                  * If a StartTime is defined, access is allowed for the Duration period starting from StartTime.
                  *
                  * @version 1.0
