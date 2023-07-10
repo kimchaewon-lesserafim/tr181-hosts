@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.21 - 2023-07-10(09:08:11 +0000)
+
+### Changes
+
+- [TR181-Hosts] Use new amx scheduler library
+
 ## Release v0.1.20 - 2023-04-04(12:23:55 +0000)
 
 ### Fixes
