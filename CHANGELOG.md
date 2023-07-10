@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.22 - 2023-07-10(14:30:54 +0000)
+
+### Changes
+
+- [TR181-Hosts] Remove obsolete crontab implementation files
+
 ## Release v0.1.21 - 2023-07-10(09:08:11 +0000)
 
 ### Changes
