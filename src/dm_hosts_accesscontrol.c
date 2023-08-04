@@ -536,6 +536,8 @@ amxd_status_t _removeAccessControl(UNUSED amxd_object_t* object,
     amxd_trans_del_inst(&trans, index, NULL);
 
     amxdstatus = amxd_trans_apply(&trans, hosts_manager_get_dm());
+    // Since no accesscontrol exists anymore, allow access directly
+    hosts_accesscontroller_allow_host_in_gmap(phy_address);
     when_failed_trace(amxdstatus, exit, ERROR, "Problem applying data model transaction - %i", amxdstatus);
 exit:
     amxd_trans_clean(&trans);

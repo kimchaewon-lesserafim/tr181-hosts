@@ -224,6 +224,7 @@ void hosts_ac_create_delete_accesscontrol(void** state) {
     accesspolicy = GET_ARG(&accesscontrol, "AccessPolicy");
     amxc_var_set(cstring_t, accesspolicy, "Deny");
     assert_int_not_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);
     assert_int_equal(_removeAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
 
     assert_null(amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress=='80:E8:2C:2E:00:01']"));
@@ -233,6 +234,7 @@ void hosts_ac_create_delete_accesscontrol(void** state) {
     assert_int_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
     assert_non_null(amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress=='80:E8:2C:2E:00:01']"));
     test_handle_events();
+    mock_host_controller_expect_allowHost("80:E8:2C:2E:00:01", "the_key", "wanblock", NULL, gmap_traverse_this);
     assert_int_equal(_removeAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
     test_handle_events();
     assert_int_equal(_scheduleAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
@@ -245,10 +247,16 @@ void hosts_ac_create_delete_schedules(void** state) {
     mock_host_controller_expect_blockHost("15:E8:2C:2E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
 
     amxc_var_t schedule;
+    amxc_var_t schedule2;
+    amxc_var_t accesscontrol;
     amxc_var_t* data = NULL;
     amxc_var_init(&schedule);
+    amxc_var_init(&schedule2);
+    amxc_var_init(&accesscontrol);
 
     amxc_var_set_type(&schedule, AMXC_VAR_ID_HTABLE);
+    amxc_var_set_type(&schedule2, AMXC_VAR_ID_HTABLE);
+    amxc_var_set_type(&accesscontrol, AMXC_VAR_ID_HTABLE);
 // EMPTY args
     assert_int_not_equal(_addscheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
     assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
@@ -301,6 +309,7 @@ void hosts_ac_create_delete_schedules(void** state) {
     assert_int_not_equal(_removeScheduleAccessControl(NULL, NULL, &schedule, NULL), 0);
 
 //Schedule can be removed with entire accesscontroll
+    mock_host_controller_expect_allowHost("15:E8:2C:2E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
     assert_int_equal(_removeAccessControl(NULL, NULL, &schedule, NULL), 0);
 
 //Duration going to next day
@@ -308,6 +317,32 @@ void hosts_ac_create_delete_schedules(void** state) {
 
     test_handle_events();
 
+// Add shcedule with Deny set
+    mock_host_controller_expect_blockHost("15:E8:2C:2E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
+
+    amxc_var_add_key(cstring_t, &schedule2, "AccessPolicy", "Deny");
+    amxc_var_add_key(bool, &schedule2, "Active", true);
+    amxc_var_add_key(cstring_t, &schedule2, "Day", "Friday");
+    amxc_var_add_key(int32_t, &schedule2, "Duration", 3360);
+    amxc_var_add_key(cstring_t, &schedule2, "HostName", "DUMMY NAME 2");
+    amxc_var_add_key(cstring_t, &schedule2, "StartTime", "22:59");
+    amxc_var_add_key(cstring_t, &schedule2, "PhysAddress", "15:E8:2C:2E:7D:06");
+    assert_int_equal(_addscheduleAccessControl(NULL, NULL, &schedule2, NULL), 0);
+
+    test_handle_events();
+
+// Remove the schedule that was set with Deny, check the address is allowed again
+    amxc_var_add_key(cstring_t, &accesscontrol, "AccessPolicy", "Deny");
+    amxc_var_add_key(bool, &accesscontrol, "Active", true);
+
+    amxc_var_add_key(cstring_t, &accesscontrol, "PhysAddress", "15:E8:2C:2E:7D:06");
+    mock_host_controller_expect_allowHost("15:E8:2C:2E:7D:06", "the_key", "wanblock", NULL, gmap_traverse_this);
+    assert_int_equal(_removeAccessControl(NULL, NULL, &accesscontrol, NULL), 0);
+
+    test_handle_events();
+
+    amxc_var_clean(&accesscontrol);
+    amxc_var_clean(&schedule2);
     amxc_var_clean(&schedule);
 }
 
