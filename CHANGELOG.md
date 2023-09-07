@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.0 - 2023-09-07(10:15:09 +0000)
+
+### New
+
+- [TR181-Hosts] Access Denied: Device Blocked Instead of Allowing Access at Scheduled Time
+
 ## Release v0.1.23 - 2023-08-04(08:21:18 +0000)
 
 ### Fixes
