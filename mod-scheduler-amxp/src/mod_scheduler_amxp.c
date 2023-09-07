@@ -60,150 +60,186 @@
 **
 ****************************************************************************/
 
-#include "mod_scheduler_amxp.h"
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <amxc/amxc_macros.h>
-
 #include <string.h>
-#include <amxp/amxp_signal.h>
-#include <amxp/amxp_slot.h>
-#include <amxp/amxp_expression.h>
-#include <amxd/amxd_dm.h>
-#include <amxd/amxd_object.h>
-#include <amxd/amxd_object_expression.h>
-#include <amxd/amxd_transaction.h>
-#include <amxb/amxb.h>
-#include <amxd/amxd_types.h>
-#include <amxm/amxm.h>
 
-#include <amxo/amxo.h>
-#include <amxo/amxo_mibs.h>
-#include <amxo/amxo_save.h>
-
-
-#include <debug/sahtrace.h>
-#include <debug/sahtrace_macros.h>
-
-#include <amxp/amxp_scheduler.h>
+#include "mod_scheduler_amxp.h"
 
 #define ME "scheduler-amxp"
-#define MOD_HOST_SCHEDULER "host-scheduler"
 
-typedef struct daytime {
-    int day;
-    int hour;
-    int minute;
-} daytime_t;
+// keep one schedule for each host.
+// Use physaddress as key
+static amxc_htable_t ac_schedules;
 
-static amxp_scheduler_t scheduler;
-static amxc_var_t* argument_holder = NULL;
+// Callback for amxc_htable_clean. Removes a schedule for a specific host
+static void scheduler_remove_schedule(UNUSED const char* key, amxc_htable_it_t* it) {
+    ac_schedule_t* ac_schedule = amxc_container_of(it, ac_schedule_t, it);
+    amxp_scheduler_clean(&ac_schedule->scheduler);
+    free(ac_schedule);
+}
 
+static ac_schedule_t* scheduler_create(const char* id) {
+    ac_schedule_t* ac_schedule = NULL;
+
+    // first check if a scheduler already exists with this id
+    // if available use it, otherwise create a new one
+    ac_schedule = scheduler_fetch(id);
+    if(ac_schedule == NULL) {
+        ac_schedule = (ac_schedule_t*) calloc(1, sizeof(ac_schedule_t));
+        when_null(ac_schedule, exit);
+        amxp_scheduler_init(&ac_schedule->scheduler);
+        amxp_scheduler_use_local_time(&ac_schedule->scheduler, true);
+        amxc_htable_insert(&ac_schedules, id, &ac_schedule->it);
+    }
+
+exit:
+    return ac_schedule;
+}
 
 static void callback_enable_disable_address(const char* const sig_name,
                                             const amxc_var_t* const data,
                                             void* const priv) {
-    const char* id = GET_CHAR(data, "id");
-    amxc_var_t* address = NULL;
-    char start_string[256];
-    amxc_var_t* var_priv = priv;
+    (void) data; // When tracing is not enabled data is not used.
+    ac_schedule_t* ac_schedule = (ac_schedule_t*) priv;
+    const char* ac_id = amxc_htable_it_get_key(&ac_schedule->it);
+    amxc_var_t args;
     amxc_var_t ret;
 
     amxc_var_init(&ret);
+    amxc_var_init(&args);
 
-    snprintf(start_string, sizeof(start_string), "start:%s", id);
-    address = GET_ARG(var_priv, "PhysAddress");
+    when_null_trace(priv, exit, ERROR, "No priv data found");
 
-    SAH_TRACEZ_INFO(ME, "Callback called with id: %s  for address: %s\n", id, amxc_var_constcast(cstring_t, address));
+    // only pass the ac id (physaddress) back, all other information is available in the data model
+    amxc_var_set(cstring_t, &args, ac_id);
 
-    if(strcmp(start_string, sig_name) == 0) {
-        amxm_execute_function(NULL, MOD_HOST_SCHEDULER, "ac-start-interval", var_priv, &ret);
+    SAH_TRACEZ_INFO(ME, "Callback called with id: %s  for address: %s - reason = %s\n", GET_CHAR(data, "id"), ac_id, sig_name);
+
+    if(strncmp(sig_name, "start:", 6) == 0) {
+        // When there are overlapping schedule items (in time) multiple start events
+        // will be received, only activate when the first is triggered
+        // The active counter keeps track of how many times it is started
+        ac_schedule->active++;
+        if(ac_schedule->active == 1) {
+            // transition from not active to active
+            if(amxm_execute_function(NULL, MOD_HOST_SCHEDULER, "ac-start-interval", &args, &ret) != 0) {
+                SAH_TRACE_ERROR("Hosts accesscontrol -> start interval failed for %s", ac_id);
+            }
+        }
     } else {
-        amxm_execute_function(NULL, MOD_HOST_SCHEDULER, "ac-end-interval", var_priv, &ret);
+        // When there are overlapping schedule items (in time) multiple stop evens
+        // will be received, only de-active when the last is stopped.
+        ac_schedule->active--;
+        if(ac_schedule->active == 0) {
+            // transition from active to not active
+            if(amxm_execute_function(NULL, MOD_HOST_SCHEDULER, "ac-end-interval", &args, &ret) != 0) {
+                SAH_TRACE_ERROR("Hosts accesscontrol -> end interval failed for %s", ac_id);
+            }
+        }
     }
 
+exit:
+    amxc_var_clean(&args);
     amxc_var_clean(&ret);
 }
 
-static int check_arguments(amxc_var_t* args) {
-    int rv = -1;
-    when_null_trace(GET_ARG(args, "Day"), exit, ERROR, "'Day' Missing from Arguments");
-    when_str_empty_trace(GET_CHAR(args, "StartTime"), exit, ERROR, "'StartTime' Missing or empty");
-    when_null_trace(GET_ARG(args, "Duration"), exit, ERROR, "'Duration' Missing from Arguments");
-    rv = 0;
+ac_schedule_t* scheduler_fetch(const char* id) {
+    amxc_htable_it_t* it = amxc_htable_get(&ac_schedules, id);
+    ac_schedule_t* ac_schedule = NULL;
+
+    when_null(it, exit);
+    ac_schedule = amxc_container_of(it, ac_schedule_t, it);
+
 exit:
-    return rv;
+    return ac_schedule;
 }
 
 int scheduler_init_amxp(UNUSED const char* function_name,
                         UNUSED amxc_var_t* args,
                         UNUSED amxc_var_t* ret) {
-    int rv = -1;
-
-    if(argument_holder == NULL) {
-        rv = amxp_scheduler_init(&scheduler);
-        rv |= amxp_scheduler_use_local_time(&scheduler, true);
-
-        amxc_var_new(&argument_holder);
-        amxc_var_set_type(argument_holder, AMXC_VAR_ID_HTABLE);
-    }
-
     SAH_TRACEZ_INFO(ME, "scheduler_init_amxp");
+    // nothing to do here.
+    // - htable initialization can be done here, but is already done in constructor function
 
-    return rv;
+    return 0;
 }
 
 int scheduler_clean_amxp(UNUSED const char* function_name,
                          UNUSED amxc_var_t* args,
                          UNUSED amxc_var_t* ret) {
-    amxp_scheduler_clean(&scheduler);
-
-    amxc_var_delete(&argument_holder);
-
     SAH_TRACEZ_INFO(ME, "scheduler_clean_amxp");
+    // nothing to do here
+    // - htable cleanup can be done here, but curently is done in desctructor function
+
     return 0;
 }
 
 int scheduler_reset_amxp(UNUSED const char* function_name,
-                         amxc_var_t* args,
+                         UNUSED amxc_var_t* args,
                          UNUSED amxc_var_t* ret) {
-    int rv = 1;
+    // when resetting a scheduler, one key is needed:
+    // 1. the access controle key (is the access control physaddress)
+    int rv = -1;
+    const char* ac_id = GET_CHAR(args, "AccessControlId");
+    ac_schedule_t* ac_schedule = NULL;
 
-    when_str_empty_trace(GET_CHAR(args, "Alias"), exit, ERROR, "'Alias' Missing from Arguments when resetting schedule");
+    when_str_empty_trace(ac_id, exit, ERROR, "Missing argument 'AccessControlId'");
 
-    rv = amxp_scheduler_remove_item(&scheduler, GET_CHAR(args, "Alias"));
+    ac_schedule = scheduler_fetch(ac_id);
+    rv = 0; // if no scheduler found, nothing to remove -> success
+    when_null_trace(ac_schedule, exit, WARNING, "Failed to fetch scheduler for '%s', maybe no schedules available", ac_id);
+
+    // remove the scheduler with this id from the table
+    amxc_htable_it_clean(&ac_schedule->it, scheduler_remove_schedule);
+    rv = 0;
 
 exit:
     return rv;
 }
 
-int scheduler_add_schedule_amxp(UNUSED const char* function_name,
-                                amxc_var_t* args,
-                                UNUSED amxc_var_t* ret) {
-    int rv = 0;
-    amxc_var_t* args_copy = NULL;
+int scheduler_add_or_change_schedule_amxp(const char* function_name,
+                                          amxc_var_t* args,
+                                          UNUSED amxc_var_t* ret) {
+    // when adding a schedule, one key is mandatory, the other can be optional:
+    // 1. the access controle key (is the access control physaddress) => mandatory
+    // 2. the schedule item key - this is the  access control schedule alias => optional
+    int rv = -1;
+    const char* ac_id = GET_CHAR(args, "AccessControlId");
+    const char* schedule_id = GETP_CHAR(args, "schedule.ScheduleId");
+    ac_schedule_t* ac_schedule = NULL;
 
-    when_str_empty_trace(GET_CHAR(args, "Alias"), exit, ERROR, "'Alias' Missing from Arguments when adding schedule");
-    rv = check_arguments(args);
-    when_failed_trace(rv, exit, ERROR, "Scheduler failed: missing arguments");
+    when_str_empty_trace(ac_id, exit, ERROR, "Missing argument 'AccessControlId'");
 
-    args_copy = amxc_var_get_key(argument_holder, GET_CHAR(args, "Alias"), AMXC_VAR_FLAG_DEFAULT);
-    if(args_copy == NULL) {
-        args_copy = amxc_var_add_key(amxc_htable_t, argument_holder, GET_CHAR(args, "Alias"), NULL);
-        amxc_var_copy(args_copy, args);
-        amxc_var_add_key(int32_t, args_copy, "ActiveScheduleCounter", 0);
+    // No need to check additional arguments - it is valid to create an invalid schedule
+    ac_schedule = scheduler_create(ac_id);
+    when_null_trace(ac_schedule, exit, ERROR, "Failed to fetch or create scheduler for '%s'", ac_id);
+
+    if((schedule_id != NULL) && (*schedule_id != 0)) {
+        rv = amxp_scheduler_set_weekly_item(&ac_schedule->scheduler,
+                                            schedule_id,
+                                            GETP_CHAR(args, "schedule.StartTime"),
+                                            GETP_CHAR(args, "schedule.Day"),
+                                            GETP_UINT32(args, "schedule.Duration"));
+        amxp_scheduler_enable_item(&ac_schedule->scheduler, schedule_id, GETP_BOOL(args, "schedule.Enable"));
+
+        if(strcmp(function_name, "scheduler-add-schedule") == 0) {
+            amxp_scheduler_connect(&ac_schedule->scheduler, schedule_id, callback_enable_disable_address, ac_schedule);
+        }
     } else {
-        amxc_var_set_key(argument_holder, GET_CHAR(args, "Alias"), args, AMXC_VAR_FLAG_COPY);
+        rv = 0;
     }
 
-    rv = amxp_scheduler_set_weekly_item(&scheduler,
-                                        GET_CHAR(args, "Alias"),
-                                        GET_CHAR(args, "StartTime"),
-                                        GET_CHAR(args, "Day"),
-                                        GET_UINT32(args, "Duration"));
-
-    rv |= amxp_scheduler_connect(&scheduler, GET_CHAR(args, "Alias"), callback_enable_disable_address, args_copy);
+    // make sure the scheduler is in the correct state (enabled or disabled)
+    // the scheduler will be disabled if the "Enable" parameter is false.
+    // The "Enable" parameter will be set to false when:
+    // - The access control is disabled
+    // - The access policy is set to "Deny"
+    amxp_scheduler_enable(&ac_schedule->scheduler, GET_BOOL(args, "Enable"));
+    if(!GET_BOOL(args, "Enable")) {
+        ac_schedule->active = 0;
+    }
 
 exit:
     return rv;
@@ -212,26 +248,26 @@ exit:
 int scheduler_remove_schedule_amxp(UNUSED const char* function_name,
                                    amxc_var_t* args,
                                    UNUSED amxc_var_t* ret) {
-    int rv = 0;
-    amxc_var_t* args_copy = NULL;
+    // when adding or updating a schedule, two keys are needed:
+    // 1. the access controle key (is the access control physaddress)
+    // 2. the schedule item key - this is the  access control schedule alias
+    int rv = -1;
+    const char* ac_id = GET_CHAR(args, "AccessControlId");
+    const char* schedule_id = GETP_CHAR(args, "schedule.ScheduleId");
+    ac_schedule_t* ac_schedule = NULL;
 
-    when_str_empty_trace(GET_CHAR(args, "Alias"), exit, ERROR, "'Alias' Missing from Arguments when removing schedule");
+    when_str_empty_trace(ac_id, exit, ERROR, "Missing argument 'AccessControlId'");
+    when_str_empty_trace(schedule_id, exit, ERROR, "Missing argument 'ScheduleId'");
 
-    rv = amxp_scheduler_remove_item(&scheduler, GET_CHAR(args, "Alias"));
+    ac_schedule = scheduler_fetch(ac_id);
+    when_null_trace(ac_schedule, exit, ERROR, "Failed to fetch scheduler for '%s'", ac_id);
 
-    args_copy = amxc_var_get_key(argument_holder, GET_CHAR(args, "Alias"), AMXC_VAR_FLAG_DEFAULT);
-    amxc_var_delete(&args_copy);
+    rv = amxp_scheduler_remove_item(&ac_schedule->scheduler, schedule_id);
 
 exit:
     return rv;
 }
 
-/**
- * @brief
- * Start and register functions for the uci module.
- *
- * @return AMXM_CONSTRUCTOR always return 0.
- */
 static AMXM_CONSTRUCTOR scheduler_amxp_start(void) {
     amxm_module_t* mod = NULL;
     amxm_shared_object_t* so = amxm_so_get_current();
@@ -239,7 +275,21 @@ static AMXM_CONSTRUCTOR scheduler_amxp_start(void) {
     amxm_module_add_function(mod, "scheduler-init", scheduler_init_amxp);
     amxm_module_add_function(mod, "scheduler-clean", scheduler_clean_amxp);
     amxm_module_add_function(mod, "scheduler-reset", scheduler_reset_amxp);
-    amxm_module_add_function(mod, "scheduler-add-schedule", scheduler_add_schedule_amxp);
+    amxm_module_add_function(mod, "scheduler-add-schedule", scheduler_add_or_change_schedule_amxp);
+    amxm_module_add_function(mod, "scheduler-change-schedule", scheduler_add_or_change_schedule_amxp);
     amxm_module_add_function(mod, "scheduler-remove-schedule", scheduler_remove_schedule_amxp);
+
+    // initialize htable with schedules - start with pre-allocating 10 buckets
+    // if more are needed the htable will grow
+    amxc_htable_init(&ac_schedules, 10);
+
+    return 0;
+}
+
+
+static AMXM_DESTRUCTOR scheduler_amxp_stop(void) {
+    // The shared object is unloaded, so remove and free all stored schedulers
+    amxc_htable_clean(&ac_schedules, scheduler_remove_schedule);
+
     return 0;
 }

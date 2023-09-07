@@ -71,6 +71,7 @@ extern "C"
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_object.h>
 
+int hosts_accesscontrol_enforce(const cstring_t phy_address, const bool force);
 int hosts_accesscontroller_block_host(const cstring_t phy_address);
 int hosts_accesscontroller_allow_host(const cstring_t phy_address);
 int hosts_accesscontroller_allow_host_in_gmap(const cstring_t phy_address);

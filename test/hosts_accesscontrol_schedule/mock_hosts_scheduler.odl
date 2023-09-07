@@ -1,0 +1,14 @@
+%config {
+    name = "hosts-manager";
+    
+    hosts-manager = {
+        mod-dir = "../common/modules"
+    };
+}
+
+%populate {
+    object Hosts {
+        parameter SupportedSchedulerControllers = "mod-dummy";
+        parameter SchedulerController = "mod-dummy";
+	}
+}

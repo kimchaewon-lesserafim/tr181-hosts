@@ -66,27 +66,54 @@
 extern "C" {
 #endif
 
+#include <amxc/amxc_macros.h>
+
 #include <amxc/amxc.h>
+#include <amxp/amxp.h>
+#include <amxp/amxp_scheduler.h>
+#include <amxm/amxm.h>
+
+#include <debug/sahtrace.h>
+#include <debug/sahtrace_macros.h>
 
 // module names
 #define MOD_SCHEDULER_CTRL "scheduler-ctrl"
+#define MOD_HOST_SCHEDULER "host-scheduler"
 
+typedef struct _ac_schedules {
+    amxc_htable_it_t it;
+    amxp_scheduler_t scheduler;
+    // This counter keeps track of the number of times the schedule is activated
+    // When having overlapping schedule items (in time), it should only trigger
+    // activation on the first and de-activation on the last.
+    // This counter will cause that overlapping schedules will act as an union
+    uint32_t active;
+} ac_schedule_t;
+
+PRIVATE
+ac_schedule_t* scheduler_fetch(const char* id);
+
+PRIVATE
 int scheduler_init_amxp(const char* function_name,
                         amxc_var_t* args,
                         amxc_var_t* ret);
 
+PRIVATE
 int scheduler_clean_amxp(const char* function_name,
                          amxc_var_t* args,
                          amxc_var_t* ret);
 
+PRIVATE
 int scheduler_reset_amxp(const char* function_name,
                          amxc_var_t* args,
                          amxc_var_t* ret);
 
-int scheduler_add_schedule_amxp(const char* function_name,
-                                amxc_var_t* args,
-                                amxc_var_t* ret);
+PRIVATE
+int scheduler_add_or_change_schedule_amxp(const char* function_name,
+                                          amxc_var_t* args,
+                                          amxc_var_t* ret);
 
+PRIVATE
 int scheduler_remove_schedule_amxp(const char* function_name,
                                    amxc_var_t* args,
                                    amxc_var_t* ret);

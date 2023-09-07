@@ -72,19 +72,36 @@ extern "C"
 #include <amxp/amxp_slot.h>
 #include <amxp/amxp_expression.h>
 
+PRIVATE
 int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser);
+
+PRIVATE
 int hosts_scheduler_clean(void);
 
+PRIVATE
 int hosts_scheduler_add_all_ac_schedules(amxd_object_t* accesscontrol_object);
+
+PRIVATE
 int hosts_scheduler_remove_all_ac_schedules(const char* PhysAddress);
 
-int hosts_scheduler_add_schedule(amxd_object_t* schedule_object);
+PRIVATE
+int hosts_scheduler_update_ac_schedule(amxd_object_t* ac_obj);
+
+PRIVATE
 int hosts_scheduler_change_schedule(amxd_object_t* schedule_object,
                                     amxc_var_t* old_schedule);
+
+PRIVATE
 int hosts_scheduler_add_ac_schedule(amxd_object_t* accesscontrol_object,
-                                    amxc_var_t* schedule);
+                                    amxd_object_t* accesscontrol_schedule_object);
+
+PRIVATE
+int hosts_scheduler_change_ac_schedule(amxd_object_t* accesscontrol_object,
+                                       amxd_object_t* accesscontrol_schedule_object);
+
+PRIVATE
 int hosts_scheduler_remove_ac_schedule(amxd_object_t* accesscontrol_object,
-                                       amxc_var_t* schedule);
+                                       const char* schedule_id);
 
 #ifdef __cplusplus
 }

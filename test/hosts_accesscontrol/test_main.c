@@ -72,13 +72,13 @@
 
 int main(void) {
     const struct CMUnitTest AccessControltests[] = {
-        cmocka_unit_test(hosts_ac_create_delete_accesscontrol),
-        cmocka_unit_test(hosts_block_allow_success),
-        cmocka_unit_test(host_test_callback_allow_block),
-        cmocka_unit_test(hosts_ac_create_delete_schedules),
-        cmocka_unit_test(hosts_ac_transactions),
-        cmocka_unit_test(hosts_ac_change_mac),
-        cmocka_unit_test(hosts_ac_deny_address),
+        cmocka_unit_test(hosts_can_add_accesscontrol),
+        cmocka_unit_test(hosts_scheduler_can_block_device),
+        cmocka_unit_test(hosts_scheduler_can_allow_device),
+        cmocka_unit_test(hosts_can_change_accesscontrol_policy),
+        cmocka_unit_test(hosts_can_change_accesscontrol_physaddress),
+        cmocka_unit_test(hosts_can_disable_accesscontrol),
+        cmocka_unit_test(hosts_can_remove_accesscontrol),
     };
     return cmocka_run_group_tests(AccessControltests, test_setup, test_teardown);
 }

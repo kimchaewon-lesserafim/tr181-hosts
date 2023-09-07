@@ -9,7 +9,6 @@
          * @version 1.0
          */
         %persistent object AccessControl[] {
-
             /**
              * The number of entries in the AccessControl table.
              *
@@ -31,17 +30,16 @@
              * 
              * @version 1.0
              */
-            %persistent %unique string PhysAddress{
+            %persistent %unique string PhysAddress {
                 userflags %upc;
                 on action validate call check_maximum_length 64;
-                on action validate call is_valid_macaddr;
             }
             /**
              * Any user defined name for the device.
              *
              * @version 1.0
              */
-            %persistent string HostName{
+            %persistent string HostName {
                 on action validate call check_maximum_length 256;
             }
             /**
@@ -49,7 +47,7 @@
              *
              * @version 1.0
              */
-            %persistent bool Enable = false{
+            %persistent bool Enable = false {
                 userflags %upc;
             }
 
@@ -58,7 +56,7 @@
              *
              * @version 1.0
              */
-            %protected bool CurrentAccess = true;
+            %protected %read-only bool CurrentAccess = true;
 
             /**
              * Allows or denies access for a device.
@@ -71,7 +69,7 @@
              *
              * @version 1.0
              */
-            %persistent string AccessPolicy = "Allow"{
+            %persistent string AccessPolicy = "Allow" {
                 userflags %upc;
                 on action validate call check_enum
                     ["Allow", "Deny"];
@@ -83,11 +81,11 @@
              * @version 1.0
              */
             %persistent object Schedule[] {
+                on action validate call check_schedule;
                 /**
                  * The number of entries in the Schedule table.
                  */
                 counted with ScheduleNumberOfEntries;
-                on action validate call check_schedule;
                 
                 /**
                  * Alias for the instance
@@ -112,7 +110,7 @@
                  * Comma-separated list of strings, the days for which access is enabled.
                  * @version 1.0
                  */
-                %persistent csv_string Day = "Monday"{
+                %persistent csv_string Day = "Monday" {
                     userflags %upc;
                     on action validate call check_enum
                         ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -125,7 +123,7 @@
                  * 
                  * @version 1.0
                  */
-                %persistent string StartTime{
+                %persistent string StartTime {
                     userflags %upc;
                     on action validate call check_maximum_length 5;
                     on action validate call matches_regexp "^$|^([01][0-9]|2[0-3]):[0-5][0-9]$";
@@ -137,7 +135,7 @@
                  *
                  * @version 1.0
                  */
-                %persistent uint32 Duration{
+                %persistent uint32 Duration {
                     userflags %upc;
                 }
             }
@@ -148,7 +146,8 @@
 %populate {
     // Schedule events
     on event "dm:object-changed" call ac_event_ac_changed
-        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$"';
+        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&
+                contains("parameters.AccessPolicy", "parameters.Enable", "parameters.PhysAddress")';
 
     on event "dm:instance-added" call ac_event_ac_added
         filter 'path matches "^Hosts\.AccessControl\.$"';

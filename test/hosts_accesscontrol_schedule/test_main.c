@@ -2,7 +2,7 @@
 **
 ** SPDX-License-Identifier: BSD-2-Clause-Patent
 **
-** SPDX-FileCopyrightText: Copyright (c) 2022 SoftAtHome
+** SPDX-FileCopyrightText: Copyright (c) 2021 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or
 ** without modification, are permitted provided that the following
@@ -59,18 +59,25 @@
 ** POSSIBILITY OF SUCH DAMAGE.
 **
 ****************************************************************************/
-#if !defined(__MOCK_H__)
-#define __MOCK_H__
 
-#ifdef __cplusplus
-extern "C"
-{
-#endif
 #include <setjmp.h>
+#include <stdarg.h>
+#include <stddef.h>
 #include <cmocka.h>
 
-#ifdef __cplusplus
-}
-#endif
+#include "../common/mock.h"
 
-#endif // __MOCK_H__
+#include "test_accesscontrol_schedule.h"
+
+
+int main(void) {
+    const struct CMUnitTest AccessControltests[] = {
+        cmocka_unit_test(hosts_can_add_schedule),
+        cmocka_unit_test(hosts_can_change_schedule),
+        cmocka_unit_test(hosts_can_remove_schedule),
+        cmocka_unit_test(hosts_can_add_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_can_not_add_second_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_can_add_schedule_with_empty_starttime_for_other_day),
+    };
+    return cmocka_run_group_tests(AccessControltests, test_setup, test_teardown);
+}

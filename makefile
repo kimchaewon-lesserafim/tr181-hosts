@@ -36,10 +36,12 @@ install: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-manager.odl
 	$(INSTALL) -D -p -m 0644 odl/hosts-accesscontrol-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl
 	$(INSTALL) -D -p -m 0644 odl/hosts-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-definitions.odl
+	$(INSTALL) -D -p -m 0644 odl/extensions/hosts-methods.odl $(DEST)/etc/amx/$(COMPONENT)/extensions/hosts-methods.odl
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
 	ln -sfr $(DEST)/usr/bin/amxrt $(DEST)$(BINDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-scheduler-amxp.so $(DEST)/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-amxp.so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(DEST)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
+	$(INSTALL) -D -p -m 0660 acl/admin/$(COMPONENT).json $(DEST)$(ACLDIR)/admin/$(COMPONENT).json
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(DEST)$(INITDIR)/$(COMPONENT)
 
 package: all
@@ -49,10 +51,12 @@ package: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-manager.odl
 	$(INSTALL) -D -p -m 0644 odl/hosts-accesscontrol-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl
 	$(INSTALL) -D -p -m 0644 odl/hosts-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-definitions.odl
+	$(INSTALL) -D -p -m 0644 odl/extensions/hosts-methods.odl $(PKGDIR)/etc/amx/$(COMPONENT)/extensions/hosts-methods.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)
 	ln -sfr $(PKGDIR)/usr/bin/amxrt $(PKGDIR)$(BINDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-scheduler-amxp.so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-amxp.so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
+	$(INSTALL) -D -p -m 0660 acl/admin/$(COMPONENT).json $(PKGDIR)$(ACLDIR)/admin/$(COMPONENT).json
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(PKGDIR)$(INITDIR)/$(COMPONENT)
 	cd $(PKGDIR) && $(TAR) -czvf ../$(COMPONENT)-$(VERSION).tar.gz .
 	cp $(PKGDIR)../$(COMPONENT)-$(VERSION).tar.gz .
@@ -68,6 +72,7 @@ doc:
 	$(eval ODLFILES += odl/hosts-manager.odl)
 	$(eval ODLFILES += odl/hosts-accesscontrol-definitions.odl)
 	$(eval ODLFILES += odl/hosts-definitions.odl)
+	$(eval ODLFILES += odl/extensions/hosts-methods.odl)
 
 	mkdir -p output/xml
 	mkdir -p output/html

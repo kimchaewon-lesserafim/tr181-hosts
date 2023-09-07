@@ -100,6 +100,9 @@ int test_setup(UNUSED void** state) {
     root_obj = amxd_dm_get_root(&dm);
     assert_non_null(root_obj);
 
+    resolver_add_all_functions(&parser);
+    amxo_resolver_import_open(&parser, "/usr/lib/amx/modules/mod-dmext.so", "mod-dmext", 0);
+
     assert_int_equal(amxo_parser_parse_file(&parser, DEVICE_TEST_ODL, root_obj), 0);
     assert_int_equal(amxo_parser_parse_file(&parser, NETMODEL_TEST_ODL, root_obj), 0);
 

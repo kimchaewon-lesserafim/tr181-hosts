@@ -1,0 +1,21 @@
+%config {
+    name = "hosts-manager";
+    hosts-manager = {
+        mod-dir = "../common/modules"
+    };
+}
+
+%populate {
+    object Hosts {
+        parameter SupportedSchedulerControllers = "mod-dummy";
+        parameter SchedulerController = "mod-dummy";
+
+        object AccessControl {
+            instance add(0) {
+                parameter PhysAddress = "80:E8:2C:2E:00:01";
+                parameter Enable = true;
+                parameter AccessPolicy = "Allow";
+            }
+        }
+    }
+}

@@ -60,26 +60,14 @@
 **
 ****************************************************************************/
 #include <stdio.h>
-#include <string.h>
 #include <stdlib.h>
-#include <amxc/amxc.h>
-#include <amxp/amxp.h>
-#include <amxd/amxd_types.h>
-#include <amxb/amxb_types.h>
-#include <amxb/amxb_be.h>
-#include <amxo/amxo.h>
+#include <string.h>
 
-#include <amxc/amxc_macros.h>
-#include <amxd/amxd_dm.h>
-#include <amxb/amxb_register.h>
-#include <amxb/amxb_connect.h>
-#include <debug/sahtrace.h>
-#include <debug/sahtrace_macros.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <setjmp.h>
+#include <cmocka.h>
 
-#include <gmap/gmap.h>
-#include <linux/netlink.h>
-#include <stdint.h>
-#include <unistd.h>
 #include "mod-dummy.h"
 
 char* test = NULL;
@@ -87,10 +75,16 @@ char* test = NULL;
 // module names
 #define MOD_SCHEDULER_CTRL "scheduler-ctrl"
 
-static int dummy_func(UNUSED const char* function_name,
-                      UNUSED UNUSED amxc_var_t* args,
+static int dummy_func(const char* function_name,
+                      amxc_var_t* args,
                       UNUSED amxc_var_t* ret) {
     int rv = 0;
+    printf("Dummy schedule function called [%s]\n", function_name);
+    fflush(stdout);
+
+    check_expected(function_name);
+    check_expected(args);
+
     return rv;
 }
 
@@ -106,6 +100,7 @@ static AMXM_CONSTRUCTOR dummy_module_start(void) {
     amxm_module_add_function(mod, "scheduler-clean", dummy_func);
     amxm_module_add_function(mod, "scheduler-reset", dummy_func);
     amxm_module_add_function(mod, "scheduler-add-schedule", dummy_func);
+    amxm_module_add_function(mod, "scheduler-change-schedule", dummy_func);
     amxm_module_add_function(mod, "scheduler-remove-schedule", dummy_func);
 
     return 0;

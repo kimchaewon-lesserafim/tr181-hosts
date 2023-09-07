@@ -83,4 +83,18 @@ amxd_status_t _dummy_dmstats_func(amxd_object_t* object,
 
 void resolver_add_all_functions(amxo_parser_t* parser);
 
+amxc_var_t* build_check_arg(amxd_object_t* ac_obj, amxd_object_t* ac_sched_obj);
+amxc_var_t* build_check_arg_ac_id(amxd_object_t* ac_obj);
+int check_args(const LargestIntegralType value, const LargestIntegralType check_value_data);
+
+void mock_gmap_expect_findByMac(const char* the_mac, const char* the_key);
+void mock_gmap_expect_setTag(const char* the_key,
+                             const char* the_tags,
+                             const char* the_expression,
+                             gmap_traverse_mode_t the_mode);
+void mock_gmap_expect_clearTag(const char* the_key,
+                               const char* the_tags,
+                               const char* the_expression,
+                               gmap_traverse_mode_t the_mode);
+
 #endif // __COMMON_FUNCTIONS_H__

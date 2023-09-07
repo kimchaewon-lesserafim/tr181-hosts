@@ -94,9 +94,9 @@ int test_setup(UNUSED void** state) {
     root_obj = amxd_dm_get_root(&dm);
     assert_non_null(root_obj);
 
+    amxo_resolver_import_open(&parser, "/usr/lib/amx/modules/mod-dmext.so", "mod-dmext", 0);
     assert_int_equal(amxo_parser_parse_file(&parser, HOSTS_DEFINITION_ODL, root_obj), 0);
     assert_int_equal(amxo_parser_parse_file(&parser, NETMODEL_TEST_ODL, root_obj), 0);
-
 
     // Create dummy/fake bus connections
     assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
@@ -124,6 +124,7 @@ int test_teardown(UNUSED void** state) {
 }
 
 void hosts_manager_init_success(void** state) {
+    amxc_var_t* check_data = NULL;
 
     assert_ptr_not_equal(bus_ctx, NULL);
     will_return(__wrap_amxb_be_who_has, bus_ctx);
@@ -139,12 +140,20 @@ void hosts_manager_init_success(void** state) {
 
     assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
 
+    expect_string(dummy_func, function_name, "scheduler-init");
+    check_data = build_check_arg(NULL, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
     assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
     assert_ptr_equal(hosts_manager_get_dm(), &dm);
+
+    expect_string(dummy_func, function_name, "scheduler-clean");
+    check_data = build_check_arg(NULL, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
     assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
 }
 
 void hosts_manager_init_success_iptables_blocked(void** state) {
+    amxc_var_t* check_data = NULL;
 
     assert_ptr_not_equal(bus_ctx, NULL);
     will_return(__wrap_amxb_be_who_has, bus_ctx);
@@ -160,10 +169,18 @@ void hosts_manager_init_success_iptables_blocked(void** state) {
 
     assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
 
+    expect_string(dummy_func, function_name, "scheduler-init");
+    check_data = build_check_arg(NULL, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
     assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
     assert_ptr_equal(hosts_manager_get_dm(), &dm);
+
+    expect_string(dummy_func, function_name, "scheduler-clean");
+    check_data = build_check_arg(NULL, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
     assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
 }
+
 void hosts_manager_init_failure(void** state) {
 
     assert_ptr_not_equal(bus_ctx, NULL);

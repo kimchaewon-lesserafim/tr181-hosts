@@ -58,6 +58,8 @@
 **
 ****************************************************************************/
 
+#include <string.h>
+
 #include "hosts_manager.h"
 #include "hosts_scheduler.h"
 #include "hosts_accesscontroller.h"
@@ -65,8 +67,6 @@
 #include <amxm/amxm.h>
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_object.h>
-#include <amxd/amxd_object_expression.h>
-#include <amxd/amxd_transaction.h>
 
 #include <debug/sahtrace_macros.h>
 
@@ -77,7 +77,6 @@
 
 typedef struct _scheduler {
     amxd_dm_t* host_dm;
-    amxd_object_t* hosts;
     amxo_parser_t* parser;
     bool mod_are_loaded;
     const char* controller;
@@ -85,57 +84,43 @@ typedef struct _scheduler {
 
 static scheduler_t scheduler;
 
-static int get_scheduler_info(amxd_object_t* ac_obj, amxc_var_t* schedule) {
-    bool ac_enable = false;
-    bool schedule_enable = false;
-    amxc_var_t accesscontrol;
-    amxc_var_init(&accesscontrol);
+static int get_scheduler_info(amxd_object_t* ac_obj, amxd_object_t* ac_schedule_obj, amxc_var_t* ac) {
+    amxc_var_t* schedule = NULL;
+    amxc_var_t* var = NULL;
 
-    amxd_object_get_params(ac_obj, &accesscontrol, amxd_dm_access_protected);
+    amxd_object_get_params(ac_obj, ac, amxd_dm_access_protected);
+    var = amxc_var_get_key(ac, "CurrentAccess", AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_delete(&var);
+    schedule = amxc_var_add_new_key(ac, "schedule");
+    amxc_var_set_type(schedule, AMXC_VAR_ID_HTABLE);
 
-    ac_enable = GET_BOOL(&accesscontrol, "Enable");
-    schedule_enable = GET_BOOL(schedule, "Enable");
+    if(ac_schedule_obj != NULL) {
+        amxd_object_get_params(ac_schedule_obj, schedule, amxd_dm_access_protected);
+        var = amxc_var_get_key(schedule, "Alias", AMXC_VAR_FLAG_DEFAULT);
+        amxc_var_take_it(var);
+        amxc_var_set_key(schedule, "ScheduleId", var, AMXC_VAR_FLAG_DEFAULT);
+    }
 
-    amxc_var_add_key(cstring_t, schedule, "Alias", GET_CHAR(&accesscontrol, "Alias"));
-    amxc_var_add_key(cstring_t, schedule, "AccessPolicy", GET_CHAR(&accesscontrol, "AccessPolicy"));
-    amxc_var_add_key(cstring_t, schedule, "PhysAddress", GET_CHAR(&accesscontrol, "PhysAddress"));
-    amxc_var_add_key(bool, schedule, "Enable", (schedule_enable && ac_enable));
+    var = amxc_var_get_key(ac, "PhysAddress", AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_take_it(var);
+    amxc_var_set_key(ac, "AccessControlId", var, AMXC_VAR_FLAG_DEFAULT);
 
-    amxc_var_clean(&accesscontrol);
+    // if ac policy is set to deny - the scheduler for this physaddress must be disabled
+    if(strcmp(GET_CHAR(ac, "AccessPolicy"), "Deny") == 0) {
+        var = GET_ARG(ac, "Enable");
+        amxc_var_set(bool, var, false);
+    }
 
     return 0;
 }
 
-static int add_schedule (UNUSED amxd_object_t* hosts_obj, amxd_object_t* schedule_obj, UNUSED void* priv) {
+static int add_schedule(UNUSED amxd_object_t* hosts_obj, amxd_object_t* schedule_obj, UNUSED void* priv) {
     int rv = -1;
     amxd_object_t* ac_obj = NULL;
-    amxc_var_t schedule;
-    amxc_var_init(&schedule);
 
     ac_obj = amxd_object_findf(schedule_obj, ".^.^");
-    amxd_object_get_params(schedule_obj, &schedule, amxd_dm_access_public);
 
-    rv = hosts_scheduler_add_ac_schedule(ac_obj, &schedule);
-    amxc_var_clean(&schedule);
-    return rv;
-}
-
-static int hosts_scheduler_reset(const char* name) {
-    int rv = -1;
-    amxc_var_t var;
-    amxc_var_t ret;
-
-    amxc_var_init(&var);
-    amxc_var_init(&ret);
-    amxc_var_set_type(&var, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_new_key_cstring_t(&var, "Alias", name);
-    when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
-    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-reset", &var, &ret);
-    when_failed_trace(rv, exit, ERROR, "scheduler-reset from '%s' failed", scheduler.controller);
-
-exit:
-    amxc_var_clean(&var);
-    amxc_var_clean(&ret);
+    rv = hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
 
     return rv;
 }
@@ -149,6 +134,7 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxc_var_t var;
     amxc_var_t ret;
     amxm_module_t* mod = NULL;
+    amxd_object_t* hosts = NULL;
 
     const char* mod_dir = GETP_CHAR(&parser->config, "hosts-manager.mod-dir");
 
@@ -157,13 +143,13 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxc_var_init(&var);
     amxc_var_init(&ret);
 
-    scheduler.hosts = amxd_dm_findf(dm, "Hosts.");
-    scheduler.controller = GET_CHAR(amxd_object_get_param_value(scheduler.hosts, "SchedulerController"), NULL);
+    hosts = amxd_dm_findf(dm, "Hosts.");
+    scheduler.controller = GET_CHAR(amxd_object_get_param_value(hosts, "SchedulerController"), NULL);
     scheduler.mod_are_loaded = true;
     scheduler.host_dm = dm;
     scheduler.parser = parser;
 
-    controllers = amxd_object_get_param_value(scheduler.hosts, "SupportedSchedulerControllers");
+    controllers = amxd_object_get_param_value(hosts, "SupportedSchedulerControllers");
 
     amxc_var_convert(&lcontrollers, controllers, AMXC_VAR_ID_LIST);
     amxc_var_for_each(controller, &lcontrollers) {
@@ -181,10 +167,7 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-init", &var, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-init from '%s' failed", scheduler.controller);
 
-    rv = hosts_scheduler_reset("Hosts");
-    when_failed_trace(rv, exit, ERROR, "hosts_scheduler_reset  ");
-
-    amxd_object_for_all(scheduler.hosts, ".AccessControl.*.Schedule.*", add_schedule, NULL);
+    amxd_object_for_all(hosts, ".AccessControl.*.Schedule.*", add_schedule, NULL);
 
     // Load modules
     amxm_module_register(&mod, NULL, "host-scheduler");
@@ -198,6 +181,7 @@ exit:
     amxc_var_clean(&ret);
     return rv;
 }
+
 int hosts_scheduler_clean(void) {
     int rv = -1;
     amxc_var_t var;
@@ -208,15 +192,11 @@ int hosts_scheduler_clean(void) {
 
     amxc_var_set_type(&var, AMXC_VAR_ID_HTABLE);
 
-    rv = hosts_scheduler_reset("Hosts");
-    when_failed_trace(rv, exit, ERROR, "hosts_scheduler_reset  ");
-
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-clean", &var, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-clean from '%s' failed", scheduler.controller);
 
     scheduler.host_dm = NULL;
     scheduler.parser = NULL;
-    scheduler.hosts = NULL;
     scheduler.controller = NULL;
     scheduler.mod_are_loaded = false;
 
@@ -232,7 +212,27 @@ int hosts_scheduler_add_all_ac_schedules(amxd_object_t* ac_obj) {
     return 0;
 }
 
-int hosts_scheduler_remove_all_ac_schedules(const char* PhysAddress) {
+int hosts_scheduler_update_ac_schedule(amxd_object_t* ac_obj) {
+    int rv = -1;
+    amxc_var_t args;
+    amxc_var_t ret;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+
+    get_scheduler_info(ac_obj, NULL, &args);
+
+    when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
+    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-change-schedule", &args, &ret);
+    when_failed_trace(rv, exit, ERROR, "scheduler-change-schedule from '%s' failed", scheduler.controller);
+
+exit:
+    amxc_var_clean(&ret);
+    amxc_var_clean(&args);
+    return rv;
+}
+
+int hosts_scheduler_remove_all_ac_schedules(const char* physaddress) {
     int rv = -1;
     amxc_var_t var;
     amxc_var_t ret;
@@ -240,8 +240,10 @@ int hosts_scheduler_remove_all_ac_schedules(const char* PhysAddress) {
     amxc_var_init(&var);
     amxc_var_init(&ret);
 
+    when_str_empty(physaddress, exit);
+
     amxc_var_set_type(&var, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_new_key_cstring_t(&var, "Alias", PhysAddress);
+    amxc_var_add_key(cstring_t, &var, "AccessControlId", physaddress);
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-reset", &var, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-reset from '%s' failed", scheduler.controller);
@@ -253,60 +255,69 @@ exit:
     return rv;
 }
 
-
-int hosts_scheduler_add_schedule(amxd_object_t* schedule_obj) {
-    return add_schedule(NULL, schedule_obj, NULL);
-}
-
-int hosts_scheduler_change_schedule(amxd_object_t* schedule_obj,
-                                    amxc_var_t* old_schedule) {
-    amxc_var_t schedule;
-    amxc_var_init(&schedule);
-    amxd_object_t* ac_obj = amxd_object_findf(schedule_obj, ".^.^");
-
-    amxd_object_get_params(schedule_obj, &schedule, amxd_dm_access_public);
-    hosts_scheduler_remove_ac_schedule(ac_obj, old_schedule);
-    hosts_scheduler_add_ac_schedule(ac_obj, &schedule);
-    amxc_var_clean(&schedule);
-    return 0;
-}
-
 int hosts_scheduler_add_ac_schedule(amxd_object_t* ac_obj,
-                                    amxc_var_t* schedule) {
-    bool enable = false;
+                                    amxd_object_t* ac_schedule_obj) {
     int rv = 0;
     amxc_var_t ret;
+    amxc_var_t args;
+
     amxc_var_init(&ret);
+    amxc_var_init(&args);
 
-    get_scheduler_info(ac_obj, schedule);
+    get_scheduler_info(ac_obj, ac_schedule_obj, &args);
 
-    enable = GET_BOOL(schedule, "Enable");
+    when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
+    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-add-schedule", &args, &ret);
+    when_failed_trace(rv, exit, ERROR, "scheduler-add-schedule from '%s' failed", scheduler.controller);
 
-    if(enable) {
-        when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
-        rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-add-schedule", schedule, &ret);
-        when_failed_trace(rv, exit, ERROR, "scheduler-add-schedule from '%s' failed", scheduler.controller);
-    }
 exit:
     amxc_var_clean(&ret);
+    amxc_var_clean(&args);
+    return rv;
+}
+
+int hosts_scheduler_change_ac_schedule(amxd_object_t* ac_obj,
+                                       amxd_object_t* ac_schedule_obj) {
+    int rv = 0;
+    amxc_var_t ret;
+    amxc_var_t args;
+
+    amxc_var_init(&ret);
+    amxc_var_init(&args);
+
+    get_scheduler_info(ac_obj, ac_schedule_obj, &args);
+
+    when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
+    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-change-schedule", &args, &ret);
+    when_failed_trace(rv, exit, ERROR, "scheduler-change-schedule from '%s' failed", scheduler.controller);
+
+exit:
+    amxc_var_clean(&ret);
+    amxc_var_clean(&args);
     return rv;
 }
 
 int hosts_scheduler_remove_ac_schedule(amxd_object_t* ac_obj,
-                                       amxc_var_t* schedule) {
+                                       const char* schedule_id) {
     int rv = -1;
     amxc_var_t ret;
+    amxc_var_t args;
+    amxc_var_t* schedule = NULL;
 
     amxc_var_init(&ret);
-    get_scheduler_info(ac_obj, schedule);
+    amxc_var_init(&args);
+
+    get_scheduler_info(ac_obj, NULL, &args);
+    schedule = amxc_var_get_key(&args, "schedule", AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_add_key(cstring_t, schedule, "ScheduleId", schedule_id);
 
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
-
-    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-remove-schedule", schedule, &ret);
+    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-remove-schedule", &args, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-remove-schedule from '%s' failed", scheduler.controller);
 
 exit:
     amxc_var_clean(&ret);
+    amxc_var_clean(&args);
 
     return rv;
 }

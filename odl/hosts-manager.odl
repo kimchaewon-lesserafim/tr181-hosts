@@ -26,7 +26,7 @@
 
     // SAHTRACE
     sahtrace = {
-        type = "syslog",
+        type = "auto",
         level = 200
     };
     trace-zones = { 
@@ -60,6 +60,7 @@ requires "Devices.";
 
 #include "mod_sahtrace.odl";
 include "${definition_file}";
+#include "extensions/";
 
 %define {
     entry-point "${name}".hosts_manager_main;

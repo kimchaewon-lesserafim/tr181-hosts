@@ -70,12 +70,20 @@ int main(void) {
     const struct CMUnitTest modschedulertests[] = {
         cmocka_unit_test(test_can_load_module),
         cmocka_unit_test(test_has_functions),
-        cmocka_unit_test(test_can_init),
-        cmocka_unit_test(test_can_reset),
-        cmocka_unit_test(test_add_schedule),
-        cmocka_unit_test(test_remove_schedule),
-        cmocka_unit_test(test_can_clean),
         cmocka_unit_test(test_can_close_module),
+        cmocka_unit_test(test_can_init),
+        cmocka_unit_test(test_can_clean),
+        cmocka_unit_test(test_can_add_schedule_item),
+        cmocka_unit_test(test_can_disable_scheduler),
+        cmocka_unit_test(test_can_enable_scheduler),
+        cmocka_unit_test(test_add_schedule_item_with_invalid_values_fails),
+        cmocka_unit_test(test_changing_not_existing_schedule_item_adds_new),
+        cmocka_unit_test(test_can_change_schedule_item),
+        cmocka_unit_test(test_can_remove_schedule_item),
+        cmocka_unit_test(test_remove_schedule_item_with_invalid_values_fails),
+        cmocka_unit_test(test_can_remove_not_exising_schedule_item),
+        cmocka_unit_test(test_can_reset_scheduler),
+        cmocka_unit_test(test_reset_scheduler_with_missing_argument_fails),
     };
     return cmocka_run_group_tests(modschedulertests, test_setup, test_teardown);
 }

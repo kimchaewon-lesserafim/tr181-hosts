@@ -64,6 +64,7 @@
 #include <stdarg.h>
 #include <cmocka.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "hosts_manager.h"
 #include "dm_hosts_accesscontrol.h"
@@ -73,6 +74,24 @@
 #include "../common/common_functions.h"
 
 static const char* value = "";
+
+static int test_util_equals_ignorecase(LargestIntegralType fun_arg_untyped,
+                                       LargestIntegralType expected_value_untyped) {
+    const char* actual_value = (void*) fun_arg_untyped;
+    const char* expected_value = (void*) expected_value_untyped;
+
+    if((actual_value == NULL) && (expected_value == NULL)) {
+        return 1;
+    }
+
+    if(0 != strcasecmp(actual_value, expected_value)) {
+        printf("%s: expected '%s' but got '%s'\n",
+               __FUNCTION__, expected_value, actual_value);
+        return 0;
+    }
+
+    return 1;
+}
 
 void test_handle_events() {
     printf("Handling events ");
@@ -109,3 +128,95 @@ void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_changed", AMXO_FUNC(_ac_event_schedule_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_removed", AMXO_FUNC(_ac_event_schedule_removed)), 0);
 }
+
+amxc_var_t* build_check_arg_ac_id(amxd_object_t* ac_obj) {
+    amxc_var_t* check_arg = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_new(&check_arg);
+
+    amxc_var_set_type(check_arg, AMXC_VAR_ID_HTABLE);
+
+    if(ac_obj != NULL) {
+        amxd_object_get_params(ac_obj, check_arg, amxd_dm_access_protected);
+        var = amxc_var_get_key(check_arg, "PhysAddress", AMXC_VAR_FLAG_DEFAULT);
+        amxc_var_take_it(var);
+        amxc_var_clean(check_arg);
+        amxc_var_set_type(check_arg, AMXC_VAR_ID_HTABLE);
+        amxc_var_set_key(check_arg, "AccessControlId", var, AMXC_VAR_FLAG_DEFAULT);
+    }
+
+    return check_arg;
+}
+
+amxc_var_t* build_check_arg(amxd_object_t* ac_obj, amxd_object_t* ac_sched_obj) {
+    amxc_var_t* check_arg = NULL;
+    amxc_var_t* schedule = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_new(&check_arg);
+    amxc_var_set_type(check_arg, AMXC_VAR_ID_HTABLE);
+
+    if(ac_obj != NULL) {
+        amxd_object_get_params(ac_obj, check_arg, amxd_dm_access_protected);
+        var = amxc_var_get_key(check_arg, "CurrentAccess", AMXC_VAR_FLAG_DEFAULT);
+        amxc_var_delete(&var);
+        schedule = amxc_var_add_new_key(check_arg, "schedule");
+        amxc_var_set_type(schedule, AMXC_VAR_ID_HTABLE);
+
+        if(ac_sched_obj != NULL) {
+            amxd_object_get_params(ac_sched_obj, schedule, amxd_dm_access_protected);
+            var = amxc_var_get_key(schedule, "Alias", AMXC_VAR_FLAG_DEFAULT);
+            amxc_var_take_it(var);
+            amxc_var_set_key(schedule, "ScheduleId", var, AMXC_VAR_FLAG_DEFAULT);
+        }
+
+        var = amxc_var_get_key(check_arg, "PhysAddress", AMXC_VAR_FLAG_DEFAULT);
+        amxc_var_take_it(var);
+        amxc_var_set_key(check_arg, "AccessControlId", var, AMXC_VAR_FLAG_DEFAULT);
+
+        // if ac policy is set to deny - the scheduler for this physaddress must be disabled
+        if(strcmp(GET_CHAR(check_arg, "AccessPolicy"), "Deny") == 0) {
+            var = GET_ARG(check_arg, "Enable");
+            amxc_var_set(bool, var, false);
+        }
+    }
+
+    return check_arg;
+}
+
+int check_args(const LargestIntegralType value, const LargestIntegralType check_value_data) {
+    amxc_var_t* in_args = (void*) value;
+    amxc_var_t* check_args = (void*) check_value_data;
+    int result = 0;
+
+    amxc_var_compare(in_args, check_args, &result);
+    amxc_var_delete(&check_args);
+
+    return result == 0 ? 1 : 0; // must return 1 (true) when valid.
+}
+
+void mock_gmap_expect_findByMac(const char* the_mac, const char* the_key) {
+    assert_non_null(the_mac);
+    expect_check(__wrap_gmap_devices_findByMac, mac, test_util_equals_ignorecase, the_mac);
+    will_return(__wrap_gmap_devices_findByMac, the_key ? strdup(the_key) : NULL);
+}
+
+void mock_gmap_expect_setTag(const char* the_key,
+                             const char* the_tags,
+                             const char* the_expression,
+                             gmap_traverse_mode_t the_mode) {
+    expect_string(__wrap_gmap_device_setTag, key, the_key);
+    expect_string(__wrap_gmap_device_setTag, tags, the_tags);
+    expect_value(__wrap_gmap_device_setTag, expression, the_expression);
+    expect_value(__wrap_gmap_device_setTag, mode, the_mode);
+}
+
+void mock_gmap_expect_clearTag(const char* the_key,
+                               const char* the_tags,
+                               const char* the_expression,
+                               gmap_traverse_mode_t the_mode) {
+    expect_string(__wrap_gmap_device_clearTag, key, the_key);
+    expect_string(__wrap_gmap_device_clearTag, tags, the_tags);
+    expect_value(__wrap_gmap_device_clearTag, expression, the_expression);
+    expect_value(__wrap_gmap_device_clearTag, mode, the_mode);
+}
+

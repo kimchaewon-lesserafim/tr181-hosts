@@ -79,6 +79,7 @@ extern "C" {
 
 int _hosts_manager_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 
+PRIVATE
 amxd_dm_t* hosts_manager_get_dm(void);
 
 #ifdef __cplusplus
