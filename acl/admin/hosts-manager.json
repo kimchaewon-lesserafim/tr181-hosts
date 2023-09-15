@@ -1,6 +1,14 @@
 {
-    "Hosts.AccessControl.": {
-        "Order": 1,
-        "Param": "r--n"
+    "Device.Hosts.AccessControl.": {
+        "Order": 2,
+        "Param": "rw-n",
+        "Obj": "rw-n",
+        "InstantiatedObj": "r--n"
+    },
+    "Device.Hosts.AccessControl.*.Schedules.": {
+        "Order": 3,
+        "Param": "rw-n",
+        "Obj": "rw-n",
+        "InstantiatedObj": "rw-n"
     }
 }
