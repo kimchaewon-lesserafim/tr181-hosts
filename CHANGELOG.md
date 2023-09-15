@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.2 - 2023-09-15(09:05:37 +0000)
+
+### Other
+
+- - [ACL] Admin cannot access to Device.Hosts.AccessControl
+
 ## Release v0.2.1 - 2023-09-15(06:50:36 +0000)
 
 ### Fixes
