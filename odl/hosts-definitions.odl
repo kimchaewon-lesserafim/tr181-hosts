@@ -41,7 +41,7 @@
              * 
              * @version 1.0
              */
-            %read-only string PhysAddress {
+            %unique %read-only string PhysAddress {
                 on action validate call check_maximum_length 64;
                 on action validate call is_valid_macaddr;
             }
@@ -202,4 +202,17 @@
             object WANStats;
         }
     }
+}
+
+%populate {
+    // Schedule events
+    on event "dm:object-changed" call hosts_active_changed
+        filter 'path matches "^Hosts\.Host\.[0-9]+\.$" &&
+                contains("parameters.Active")';
+
+    on event "dm:instance-added" call hosts_added
+        filter 'path matches "^Hosts\.AccessControl\.$"';
+
+    on event "dm:instance-removed" call hosts_removed
+        filter 'path matches "^Hosts\.AccessControl\.$"';
 }

@@ -190,3 +190,94 @@ USER@<CID>:~/amx/plugins/tr181-hosts$ ip a
 
 in this case the ip address of the container is `172.17.0.7`.
 So the uri you should use is: `http://172.17.0.7:8080/plugins/tr181-hosts/output/x86_64-linux-gnu/coverage/report/`
+
+## Implementation
+
+This service provides the data model as defined in [USP Device:2.16](https://usp-data-models.broadband-forum.org/tr-181-2-16-0-usp.html#D.Device:2.Device.Hosts.Host.).
+
+Where the BBF specifications are not clear on the expected behavior, some implementation choises has been made.
+
+In some cases the implementation is close to but not 100% compliant with the specification.
+
+These are documented in the following topics.
+
+### AccessControl Object
+
+#### PhysAddress parameter
+
+In the specification is stated:
+> Unique physical identifier of the device. For many layer 2 technologies this is typically a MAC address.<br>
+> If the value isn’t assigned by the Controller on creation, the Agent MUST choose an initial value that doesn’t conflict with any existing entries.
+
+In this implementation it is expected that the value of this parameter is always a MAC address and is provided by the creator of the access control instance. If no `PhysAddress` value is given it will stay empty, no initial value is chosen.
+
+#### AccessPolicy parameter
+
+> If AccessPolicy is set to “Allow”, device access is allowed based on the Schedule objects. Access is enabled if there is no Schedule object defined.
+
+As the specification is not clear about the meaning of "no Schedule object defined" a configuration option `ignore-disabled` is available that can be used to change the behavior. 
+
+That sentence in the TR181 specification should be clarified, it can be interpreted as follows:
+
+1. When no schedule instances are available (either enabled or disabled) the device is allowed access to the internet.
+1. When no enabled instances are available the device is allowed access to the internet.
+
+In the implementation option 1 is chosen as the default behavior. When schedule instances are available but all of them are disabled, the device will not be able to access the internet.
+
+When `ignore-disabled` is defined and set to `true` the disabled schedules will be ignored and the device will be allowed access to the internet when all defined schedules are disabled.
+
+When access policy is set to "Deny" the device will always be blocked, regardless of the defined schedules, as is specified in TR181:
+> If AccessPolicy is set to “Deny”, defined Schedule objects are ignored and no access is allowed for the device.
+
+The following table gives an overview of the possible combinations:
+
+|                                   | **AccessPolicy** | **ignore-disabled** |                           **Result**                           |
+|-----------------------------------|:----------------:|:-------------------:|:--------------------------------------------------------------:|
+|       No schedules available      |       Deny       |  no/yes/not defined | **Device is blocked**                                          |
+|    Enabled schedules available    |       Deny       |  no/yes/not defined | **Device is blocked**                                          |
+| Only disabled schedules available |       Deny       |  no/yes/not defined | **Device is blocked**                                          |
+|       No schedules available      |       Allow      |  no/yes/not defined | **Device is allowed**                                          |
+|    Enabled schedules available    |       Allow      |  no/yes/not defined | **Device is allowed according to defined enabled schedule(s)** |
+| Only disabled schedules available |       Allow      |    no/not defined   | **Device is blocked**                                          |
+| Only disabled schedules available |       Allow      |         yes         | **Device is allowed**                                          |
+
+
+#### Enable parameter
+
+When the access control instance is disabled (parameter `Enable` set to false), the device will be allowed to access the internet.
+
+When the access control instance is enabled (parameter `Enable` set to true), the device will be allowed to access the internet according to the `AccessPolicy` parameter and the defined schedules.
+
+### Schedule Object
+
+The schedule object definition is mostly clear in the TR181 specification, except when parameter `StartTime` is set to an empty string or when overlapping schedules are defined
+
+#### Empty StartTime
+
+> If the StartTime is not defined, duration is the total time access is allowed during a calendar day.
+
+When start time is an empty string the device will be allowed to access the internet for a maximum duration defined in parameter `Duration` for the day(s) defined in parameter `Day`.
+
+The implementation is best effort estimate. If a schedule with an empty start time becomes active a timer is started when the device itself is detected on the network (see parameter 'Hosts.Host.{i}.Active). As long as the device is active and the timer is not expired the device will be allowed to access the internet. When the device is detected as inactive, the timer will be paused. 
+
+This implementation is best effort and depends on the device active detection. Mostly a device is considered active when it is detected on the local area network.
+
+When a schedule exists with an empty start time for a device on a day, all other schedules for that day are ignored.
+
+Only one schedule with an empty start time can exists for a certain day.
+
+#### Overlapping schedules
+
+When overlapping schedules exist for a certain device, the union of these are taken.
+
+Example:
+
+Consider these schedules:
+- Wednesday from 14:00 with a duration of 7200 seconds (2 hours)
+- Wednesday,Saterday,Sunday from 15:00 with a duration of 7200 seconds (2 hours)
+
+For Wednesday an overlap exists, from 14:00 - 16:00 overlaps with 15:00 - 17:00. So on Wednesday the device will be able to access the internet from 14:00 until 17:00 that is 3 hours (10800 seconds).
+
+
+
+

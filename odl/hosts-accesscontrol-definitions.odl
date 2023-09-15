@@ -9,6 +9,8 @@
          * @version 1.0
          */
         %persistent object AccessControl[] {
+            on action destroy call ac_time_tracker_cleanup;
+
             /**
              * The number of entries in the AccessControl table.
              *

@@ -92,7 +92,7 @@ extern "C" {
 int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser);
 int hosts_sync_cleanup(void);
 
-int hosts_query_cb(const char* key, gmap_query_action_t action);
+void hosts_query_cb(UNUSED gmap_query_t* lquery, const cstring_t key, UNUSED amxc_var_t* device, gmap_query_action_t action);
 
 int hosts_setup_object_sync(const char* path);
 int hosts_destroy_object_sync(const char* path);

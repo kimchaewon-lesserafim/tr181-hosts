@@ -261,6 +261,7 @@ static void query_cb(UNUSED const char* sig_name,
         transaction_layer3(layer3, host);
     }
 }
+
 static void open_query(const cstring_t name, const cstring_t host) {
     netmodel_query_t* nm_query = NULL;
     amxc_string_t intf_path;
@@ -273,9 +274,7 @@ static void open_query(const cstring_t name, const cstring_t host) {
     nm_query = netmodel_openQuery_getIntfs(amxc_string_get(&intf_path, 0), "host", "ip", netmodel_traverse_up, query_cb, (void*) host);
     when_null_trace(nm_query, exit, ERROR, "netmodel_openQuery_getIntfs for %s unsuccessful", name);
 
-    if(nm_query != NULL) {
-        netmodel_closeQuery(nm_query);
-    }
+    netmodel_closeQuery(nm_query);
 
 exit:
     amxc_string_clean(&intf_path);
@@ -403,11 +402,6 @@ static amxs_status_t sync_param_trans_cb(const amxs_sync_entry_t* entry,
     return status;
 }
 
-static void hosts_query_callback(UNUSED gmap_query_t* lquery, const cstring_t key, UNUSED amxc_var_t* device, gmap_query_action_t action) {
-    hosts_query_cb(key, action);
-    return;
-}
-
 static int hosts_get_device_index(amxc_string_t* aliaspath) {
     int index = 0;
     amxc_var_t* object_var = NULL;
@@ -454,6 +448,10 @@ int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     hosts_gmap_handles.hosts_dm = dm;
     hosts_gmap_handles.parser = parser;
 
+    rv = amxc_llist_init(&sync_info);
+    when_failed_trace(rv, exit, ERROR, "Problem Initializing Hosts sync_info - %i", rv);
+
+    rv = -1;
     when_false_trace(netmodel_initialize(), exit, ERROR, "Failed to initialize libnetmodel");
 
     hosts_gmap_handles.ctx = amxb_be_who_has("Devices.Device");
@@ -461,11 +459,9 @@ int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
 
     gmap_client_init(hosts_gmap_handles.ctx);
 
-    query = gmap_query_open_ext("lan and not self and physical", "Hosts", hosts_query_callback, NULL);
+    query = gmap_query_open_ext("lan and not self and physical", "Hosts", hosts_query_cb, NULL);
     when_null_trace(query, exit, ERROR, "Failed to open Gmap query Hosts");
-
-    rv = amxc_llist_init(&sync_info);
-    when_failed_trace(rv, exit, ERROR, "Problem Initializing Hosts sync_info - %i", rv);
+    rv = 0;
 
 exit:
     return rv;
@@ -478,7 +474,7 @@ int hosts_sync_cleanup(void) {
     return 0;
 }
 
-int hosts_query_cb(const cstring_t key, gmap_query_action_t action) {
+void hosts_query_cb(UNUSED gmap_query_t* lquery, const cstring_t key, UNUSED amxc_var_t* device, gmap_query_action_t action) {
     int rv = 0;
     amxc_string_t aliaspath;
 
@@ -494,7 +490,7 @@ int hosts_query_cb(const cstring_t key, gmap_query_action_t action) {
     }
 exit:
     amxc_string_clean(&aliaspath);
-    return rv;
+    return;
 }
 
 int hosts_setup_object_sync(const cstring_t path) {

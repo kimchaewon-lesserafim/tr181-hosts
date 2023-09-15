@@ -93,8 +93,39 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
                                 UNUSED void* const priv) {
     amxd_object_t* schedule_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
     amxd_object_t* ac_obj = amxd_object_findf(schedule_obj, ".^.^");
+    time_tracker_t* tr = NULL;
+    const char* schedule_id = amxd_object_get_name(schedule_obj, AMXD_OBJECT_NAMED);
 
-    hosts_scheduler_change_ac_schedule(ac_obj, schedule_obj);
+    when_null(ac_obj, exit);
+    when_null(schedule_obj, exit);
+
+    tr = (time_tracker_t*) ac_obj->priv;
+
+    // When the duration is changed of the current active flex time schedule
+    // it will not be seen as a change by the schedule module as the start time is empty
+    // it will take a full day as the duration. To be sure that the schedule is correctly
+    // adapted, it will be removed and re-added.
+    // Should only be done when the duration changes, but for code simplicity it is
+    // easier to just remove the schedule and re-add it.
+    if((tr != NULL) && (schedule_id != NULL) && (tr->schedule_id != NULL) &&
+       (strcmp(tr->schedule_id, schedule_id) == 0)) {
+        char* phy_address = amxd_object_get_value(cstring_t, ac_obj, "PhysAddress", NULL);
+        (void) phy_address; // when tracing is disabled, this variable isn't used.
+        SAH_TRACEZ_INFO(ME, "Current active flex time schedule changed for '%s'", phy_address);
+        amxp_timer_delete(&tr->timer);
+        free(tr->schedule_id);
+        free(tr);
+        ac_obj->priv = NULL;
+
+        hosts_scheduler_remove_ac_schedule(ac_obj, schedule_id);
+        hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
+        free(phy_address);
+    } else {
+        hosts_scheduler_change_ac_schedule(ac_obj, schedule_obj);
+    }
+
+exit:
+    return;
 }
 
 void _ac_event_schedule_removed(UNUSED const cstring_t const event_name,

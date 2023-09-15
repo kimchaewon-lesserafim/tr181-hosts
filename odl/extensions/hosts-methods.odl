@@ -57,21 +57,5 @@
          * @version 1.0
          */
         bool removeScheduleAccessControl(%mandatory %strict string PhysAddress, %mandatory string Day, %mandatory string StartTime, uint32 Duration);
-        
-        /**
-         * Callback functions for the Accesscontroller used by the mod_scheduler.
-         * @param [mandatory] PhysAddress:  The MAC Address of the Host to be blocked.
-         * @return bool
-         * @version 1.0
-         */ 
-        %protected bool blockHost(%mandatory %strict string PhysAddress);
-
-        /**
-         * Callback functions for the Accesscontroller used by the mod_scheduler.
-         * @param [mandatory] PhysAddress:  The MAC Address of the Host to be allowed.
-         * @return bool
-         * @version 1.0
-         */ 
-        %protected bool allowHost(%mandatory %strict string PhysAddress);
     }
 }

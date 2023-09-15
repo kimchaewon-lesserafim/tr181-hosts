@@ -190,11 +190,12 @@ void hosts_scheduler_can_block_device(void** state) {
 
     amxc_var_init(&args);
     amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
     mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
-    amxc_var_set(cstring_t, &args, "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
     assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-end-interval", &args, &ret), 0);
 
     amxc_var_clean(&args);
@@ -207,11 +208,12 @@ void hosts_scheduler_can_allow_device(void** state) {
 
     amxc_var_init(&args);
     amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
     mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
-    amxc_var_set(cstring_t, &args, "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
     assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);
 
     amxc_var_clean(&args);
@@ -308,6 +310,31 @@ void hosts_can_disable_accesscontrol(void** state) {
     amxc_var_clean(&ret);
 }
 
+void hosts_can_enable_accesscontrol(void** state) {
+    amxc_var_t params;
+    amxc_var_t ret;
+    amxc_var_t* check_data = NULL;
+    amxd_object_t* ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].");
+
+    amxc_var_init(&params);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
+
+    amxc_var_add_key(bool, &params, "Enable", true);
+    assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].", &params, &ret, 5), 0);
+
+    mock_gmap_expect_findByMac("80:E8:2C:2E:00:02", "the_key");
+    mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
+
+    expect_string(dummy_func, function_name, "scheduler-change-schedule");
+    check_data = build_check_arg(ac_obj, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
+    test_handle_events();
+
+    amxc_var_clean(&params);
+    amxc_var_clean(&ret);
+}
+
 void hosts_can_remove_accesscontrol(void** state) {
     amxc_var_t ret;
     amxc_var_t* check_data = NULL;
@@ -322,6 +349,9 @@ void hosts_can_remove_accesscontrol(void** state) {
 
     ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].");
     assert_null(ac_obj);
+
+    mock_gmap_expect_findByMac("80:E8:2C:2E:00:02", "the_key");
+    mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
     expect_string(dummy_func, function_name, "scheduler-reset");
     expect_check(dummy_func, args, check_args, check_data);

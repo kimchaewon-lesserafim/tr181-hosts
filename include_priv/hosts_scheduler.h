@@ -68,9 +68,16 @@ extern "C"
 {
 #endif
 
-#include <amxp/amxp_signal.h>
-#include <amxp/amxp_slot.h>
-#include <amxp/amxp_expression.h>
+#include <amxp/amxp.h>
+
+// The time tracker is used to know when a device should be blocked
+// Devices with a schedule with empty start time and a duration will
+// indicate how much time the device can access the wan during that day.
+typedef struct __timer_tracker {
+    uint32_t remaining_time; // in seconds - will be set to duration at start of the day (00:00)
+    char* schedule_id;       // the id of the schedule containing the flex time definition
+    amxp_timer_t* timer;     // When device is active, the timer is started, when inactive it is stopped
+} time_tracker_t;
 
 PRIVATE
 int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser);
@@ -102,6 +109,24 @@ int hosts_scheduler_change_ac_schedule(amxd_object_t* accesscontrol_object,
 PRIVATE
 int hosts_scheduler_remove_ac_schedule(amxd_object_t* accesscontrol_object,
                                        const char* schedule_id);
+
+PRIVATE
+bool hosts_scheduler_is_flex_time(amxd_object_t* ac_sched_obj);
+
+PRIVATE
+bool hosts_scheduler_is_flex_active(amxd_object_t* ac_sched_obj);
+
+PRIVATE
+void hosts_scheduler_flex_time_start_day(const char* phy_address, amxd_object_t* ac_sched_obj);
+
+PRIVATE
+void hosts_scheduler_flex_time_stop_day(const char* phy_address, amxd_object_t* ac_sched_obj);
+
+PRIVATE
+void hosts_scheduler_flex_start_timer(const char* phy_address);
+
+PRIVATE
+void hosts_scheduler_flex_stop_timer(const char* phy_address);
 
 #ifdef __cplusplus
 }

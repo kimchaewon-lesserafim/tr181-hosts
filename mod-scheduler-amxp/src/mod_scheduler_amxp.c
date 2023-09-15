@@ -109,11 +109,13 @@ static void callback_enable_disable_address(const char* const sig_name,
 
     amxc_var_init(&ret);
     amxc_var_init(&args);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
     when_null_trace(priv, exit, ERROR, "No priv data found");
 
-    // only pass the ac id (physaddress) back, all other information is available in the data model
-    amxc_var_set(cstring_t, &args, ac_id);
+    // only pass the ac id (physaddress) and schedule id back, all other information is available in the data model
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", ac_id);
+    amxc_var_add_key(cstring_t, &args, "ScheduleId", GET_CHAR(data, "id"));
 
     SAH_TRACEZ_INFO(ME, "Callback called with id: %s  for address: %s - reason = %s\n", GET_CHAR(data, "id"), ac_id, sig_name);
 
@@ -217,11 +219,19 @@ int scheduler_add_or_change_schedule_amxp(const char* function_name,
     when_null_trace(ac_schedule, exit, ERROR, "Failed to fetch or create scheduler for '%s'", ac_id);
 
     if((schedule_id != NULL) && (*schedule_id != 0)) {
+        const char* start_time = GETP_CHAR(args, "schedule.StartTime");
+        uint32_t duration = GETP_UINT32(args, "schedule.Duration");
+        if((start_time == NULL) || (*start_time == 0)) {
+            // empty start time given
+            // take the full day starting from 00:00:00 until 23:59:59
+            start_time = "00:00:00";
+            duration = 23 * 3600 + 59 * 60 + 59;
+        }
         rv = amxp_scheduler_set_weekly_item(&ac_schedule->scheduler,
                                             schedule_id,
-                                            GETP_CHAR(args, "schedule.StartTime"),
+                                            start_time,
                                             GETP_CHAR(args, "schedule.Day"),
-                                            GETP_UINT32(args, "schedule.Duration"));
+                                            duration);
         amxp_scheduler_enable_item(&ac_schedule->scheduler, schedule_id, GETP_BOOL(args, "schedule.Enable"));
 
         if(strcmp(function_name, "scheduler-add-schedule") == 0) {

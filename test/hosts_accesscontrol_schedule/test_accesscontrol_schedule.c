@@ -69,6 +69,8 @@
 #include "gmap/gmap_device.h"
 #include "hosts_manager.h"
 #include "dm_hosts_accesscontrol.h"
+#include "dm_hosts_accesscontrol.h"
+#include "hosts_scheduler.h"
 
 #include "../common/mock.h"
 #include "../common/common_functions.h"
@@ -85,6 +87,27 @@ static amxd_dm_t dm;
 static amxo_parser_t parser;
 static amxb_bus_ctx_t* bus_ctx = NULL;
 static gmap_query_t query = {0};
+
+static void read_sigalrm(void) {
+    sigset_t mask;
+    int sfd;
+    struct signalfd_siginfo fdsi;
+    ssize_t s;
+
+    sigemptyset(&mask);
+    sigaddset(&mask, SIGALRM);
+
+    sigprocmask(SIG_BLOCK, &mask, NULL);
+
+    sfd = signalfd(-1, &mask, 0);
+    s = read(sfd, &fdsi, sizeof(struct signalfd_siginfo));
+    assert_int_equal(s, sizeof(struct signalfd_siginfo));
+    if(fdsi.ssi_signo == SIGALRM) {
+        printf("Got SIGALRM\n");
+    } else {
+        printf("Read unexpected signal\n");
+    }
+}
 
 int test_setup(UNUSED void** state) {
     amxd_object_t* root_obj = NULL;
@@ -360,5 +383,183 @@ void hosts_can_add_schedule_with_empty_starttime_for_other_day(void** state) {
     test_handle_events();
 
     amxc_var_clean(&params);
+    amxc_var_clean(&ret);
+}
+
+void hosts_can_start_schedule_with_empty_starttime(void** state) {
+    amxc_var_t args;
+    amxc_var_t ret;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+
+    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
+    mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
+
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-2");
+
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);
+
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
+}
+
+void hosts_add_incative_host_for_active_schedule_with_empty_starttime(void** state) {
+    amxd_trans_t transaction;
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_pathf(&transaction, "Hosts.Host.");
+    amxd_trans_add_inst(&transaction, 0, NULL);
+    amxd_trans_set_value(cstring_t, &transaction, "PhysAddress", "80:E8:2C:2E:00:01");
+    amxd_trans_set_value(cstring_t, &transaction, "DeviceReference", "Devices.Device.80:E8:2C:2E:00:01.");
+    amxd_trans_set_value(bool, &transaction, "Active", false);
+
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+
+    test_handle_events();
+}
+
+void hosts_activate_host_for_active_schedule_with_empty_starttime(void** state) {
+    amxd_object_t* ac_obj = NULL;
+
+    amxd_trans_t transaction;
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_pathf(&transaction, "Hosts.Host.[PhysAddress=='80:E8:2C:2E:00:01'].");
+    amxd_trans_set_value(bool, &transaction, "Active", true);
+
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+
+    test_handle_events();
+
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
+    assert_non_null(ac_obj);
+    assert_non_null(ac_obj->priv);
+}
+
+void hosts_can_change_schedule_with_empty_starttime(void** state) {
+    amxc_var_t* var = NULL;
+    amxd_object_t* ac_obj = NULL;
+    amxd_object_t* ac_sched_obj = NULL;
+    amxc_var_t* check_data = NULL;
+    amxd_trans_t transaction;
+    time_tracker_t* tr = NULL;
+    amxc_var_t args;
+    amxc_var_t ret;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
+    amxd_trans_select_pathf(&transaction, "Hosts.AccessControl.[PhysAddress=='80:E8:2C:2E:00:01'].Schedule.2.");
+    amxd_trans_set_value(uint32_t, &transaction, "Duration", 5);
+
+    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    amxd_trans_clean(&transaction);
+
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
+    ac_sched_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.2.");
+    check_data = build_check_arg(ac_obj, ac_sched_obj);
+
+    // only the schedule-id is passed - so remove all others
+    var = GETP_ARG(check_data, "schedule.Day");
+    amxc_var_delete(&var);
+    var = GETP_ARG(check_data, "schedule.Duration");
+    amxc_var_delete(&var);
+    var = GETP_ARG(check_data, "schedule.Enable");
+    amxc_var_delete(&var);
+    var = GETP_ARG(check_data, "schedule.StartTime");
+    amxc_var_delete(&var);
+    expect_string(dummy_func, function_name, "scheduler-remove-schedule");
+    expect_check(dummy_func, args, check_args, check_data);
+
+    check_data = build_check_arg(ac_obj, ac_sched_obj);
+    expect_string(dummy_func, function_name, "scheduler-add-schedule");
+    expect_check(dummy_func, args, check_args, check_data);
+
+    test_handle_events();
+
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-2");
+
+    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
+    mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-end-interval", &args, &ret), 0);
+
+    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
+    mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);
+
+    amxp_timers_calculate();
+    amxp_timers_check();
+
+    assert_non_null(ac_obj->priv);
+    tr = (time_tracker_t*) ac_obj->priv;
+    assert_non_null(tr->timer);
+    assert_int_equal(tr->remaining_time, 5);
+    assert_string_equal(tr->schedule_id, "cpe-Schedule-2");
+    assert_int_equal(amxp_timer_get_state(tr->timer), amxp_timer_running);
+
+    read_sigalrm();
+
+    amxp_timers_calculate();
+    amxp_timers_check();
+
+    test_handle_events();
+
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
+}
+
+void hosts_can_stop_schedule_with_empty_starttime(void** state) {
+    amxc_var_t args;
+    amxc_var_t ret;
+    amxd_object_t* ac_obj = NULL;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-2");
+
+    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
+    mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
+
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-end-interval", &args, &ret), 0);
+
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
+    assert_non_null(ac_obj);
+    assert_null(ac_obj->priv);
+
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
+}
+
+void hosts_can_start_other_schedule_with_empty_starttime(void** state) {
+    amxc_var_t args;
+    amxc_var_t ret;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+
+    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
+    mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
+
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-4");
+
+    assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);
+
+    test_handle_events();
+
+    amxc_var_clean(&args);
     amxc_var_clean(&ret);
 }

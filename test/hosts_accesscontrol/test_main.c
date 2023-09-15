@@ -78,6 +78,7 @@ int main(void) {
         cmocka_unit_test(hosts_can_change_accesscontrol_policy),
         cmocka_unit_test(hosts_can_change_accesscontrol_physaddress),
         cmocka_unit_test(hosts_can_disable_accesscontrol),
+        cmocka_unit_test(hosts_can_enable_accesscontrol),
         cmocka_unit_test(hosts_can_remove_accesscontrol),
     };
     return cmocka_run_group_tests(AccessControltests, test_setup, test_teardown);

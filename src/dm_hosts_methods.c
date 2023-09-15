@@ -95,51 +95,6 @@ static void hosts_add_accesscontrol(amxd_trans_t* transaction, amxc_var_t* args)
     amxd_trans_set_value(bool, transaction, "Enable", GET_BOOL(args, "Active"));
 }
 
-amxd_status_t _blockHost(UNUSED amxd_object_t* object,
-                         UNUSED amxd_function_t* func,
-                         amxc_var_t* args,
-                         amxc_var_t* ret) {
-    int rv = 0;
-    amxd_trans_t transaction;
-    const char* phy_address = GET_CHAR(args, "PhysAddress");
-
-    amxd_trans_init(&transaction);
-    when_str_empty(phy_address, exit);
-
-    amxd_trans_select_pathf(&transaction, "Hosts.AccessControl.[PhysAddress == '%s'].", phy_address);
-    amxd_trans_set_value(cstring_t, &transaction, "AccessPolicy", "Deny");
-    rv = amxd_trans_apply(&transaction, hosts_manager_get_dm());
-
-    amxc_var_set(bool, ret, rv == amxd_status_ok);
-
-exit:
-    amxd_trans_clean(&transaction);
-    return rv;
-}
-
-amxd_status_t _allowHost(UNUSED amxd_object_t* object,
-                         UNUSED amxd_function_t* func,
-                         amxc_var_t* args,
-                         amxc_var_t* ret) {
-    amxd_status_t rv = amxd_status_unknown_error;
-    amxd_trans_t transaction;
-    const char* phy_address = GET_CHAR(args, "PhysAddress");
-
-    amxd_trans_init(&transaction);
-    when_str_empty(phy_address, exit);
-
-    amxd_trans_select_pathf(&transaction, "Hosts.AccessControl.[PhysAddress == '%s'].", phy_address);
-    amxd_trans_set_value(cstring_t, &transaction, "AccessPolicy", "Allow");
-    rv = amxd_trans_apply(&transaction, hosts_manager_get_dm());
-
-    amxc_var_set(bool, ret, rv == amxd_status_ok);
-
-exit:
-    amxd_trans_clean(&transaction);
-    return rv;
-}
-
-
 amxd_status_t _scheduleAccessControl(UNUSED amxd_object_t* object,
                                      UNUSED amxd_function_t* func,
                                      amxc_var_t* args,

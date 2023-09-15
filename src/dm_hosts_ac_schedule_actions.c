@@ -124,7 +124,7 @@ amxd_status_t _check_schedule(amxd_object_t* const object,
 
     amxc_set_init(&data.input_set, false);
 
-    when_false(reason == action_object_validate, exit);
+    when_false_status(reason == action_object_validate, exit, status = amxd_status_function_not_implemented);
     when_true_status(amxd_object_get_type(object) == amxd_object_template, exit, status = amxd_status_ok);
 
     param = amxd_object_get_param_def(object, "Day");

@@ -78,6 +78,12 @@ int main(void) {
         cmocka_unit_test(hosts_can_add_schedule_with_empty_starttime),
         cmocka_unit_test(hosts_can_not_add_second_schedule_with_empty_starttime),
         cmocka_unit_test(hosts_can_add_schedule_with_empty_starttime_for_other_day),
+        cmocka_unit_test(hosts_can_start_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_add_incative_host_for_active_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_activate_host_for_active_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_can_change_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_can_stop_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_can_start_other_schedule_with_empty_starttime),
     };
     return cmocka_run_group_tests(AccessControltests, test_setup, test_teardown);
 }

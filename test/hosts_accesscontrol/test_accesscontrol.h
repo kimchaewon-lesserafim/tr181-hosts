@@ -76,6 +76,7 @@ void hosts_scheduler_can_allow_device(void** state);
 void hosts_can_change_accesscontrol_policy(void** state);
 void hosts_can_change_accesscontrol_physaddress(void** state);
 void hosts_can_disable_accesscontrol(void** state);
+void hosts_can_enable_accesscontrol(void** state);
 void hosts_can_remove_accesscontrol(void** state);
 
 #ifdef __cplusplus

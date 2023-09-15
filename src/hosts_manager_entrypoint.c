@@ -66,9 +66,14 @@
 #define ME "hosts-mngr"
 
 static amxd_dm_t* hosts_dm = NULL;
+static amxo_parser_t* hosts_parser = NULL;
 
 amxd_dm_t* hosts_manager_get_dm(void) {
     return hosts_dm;
+}
+
+amxc_var_t* hosts_manager_get_config(void) {
+    return &hosts_parser->config;
 }
 
 int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
@@ -80,6 +85,7 @@ int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
     switch(reason) {
     case AMXO_START:
         hosts_dm = dm;
+        hosts_parser = parser;
         rv = hosts_sync_init(dm, parser);
         when_failed_trace(rv, exit, ERROR, "Problem with hosts init");
         hosts_scheduler_init(dm, parser);
@@ -88,6 +94,8 @@ int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
     case AMXO_STOP:
         hosts_scheduler_clean();
         hosts_sync_cleanup();
+        hosts_dm = NULL;
+        hosts_parser = NULL;
         SAH_TRACEZ_INFO(ME, "Hosts manager Stopped");
         break;
     }

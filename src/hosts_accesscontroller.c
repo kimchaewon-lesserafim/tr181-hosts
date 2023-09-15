@@ -96,6 +96,7 @@ int hosts_accesscontrol_enforce(const cstring_t phy_address, const bool force) {
     bool allow_access = false;
     bool current_access = true;
     const cstring_t policy = NULL;
+    amxc_var_t* config = hosts_manager_get_config();
 
     ac_obj = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
     when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
@@ -116,21 +117,22 @@ int hosts_accesscontrol_enforce(const cstring_t phy_address, const bool force) {
         //    -> block access when a schedule is available, unless schedule items are available
         allow_access = true;
         // currently only check if an schedule instance is available
-        if(amxd_object_first_instance(schedule_templ) != NULL) {
-            allow_access = false;
+        if(!GET_BOOL(config, "ignore-disabled")) {
+            if(amxd_object_first_instance(schedule_templ) != NULL) {
+                allow_access = false;
+            }
+        } else {
+            // more logical would be to check if an enabled instance is available
+            // The code below implements that check
+            // When added move the declaration to the beginning of the scope
+            amxc_llist_t paths;
+            amxc_llist_init(&paths);
+            amxd_object_resolve_pathf(schedule_templ, &paths, "[Enable==true].");
+            if(!amxc_llist_is_empty(&paths)) {
+                allow_access = false;
+            }
+            amxc_llist_clean(&paths, amxc_string_list_it_free);
         }
-        // more logical would be to check if an enabled instance is available
-        // The code below implements that check
-        // When added move the declaration to the beginning of the scope
-        /*
-           amxc_llist_t paths;
-           amxc_llist_init(&paths);
-           amxd_object_resolve_pathf(schedule_templ, &paths, "[Enable==true].");
-           if (!amxc_llist_is_empty(&paths)) {
-            allow_access = false;
-           }
-           amxc_llist_clean(&paths, amxc_string_list_it_free);
-         */
     }
 
     // Allow or block access based on previously determined conditions
@@ -192,11 +194,43 @@ exit:
 int hosts_accesscontroller_start_interval_wrapper(UNUSED const char* function_name,
                                                   amxc_var_t* args,
                                                   UNUSED amxc_var_t* ret) {
-    return hosts_accesscontroller_allow_host(GET_CHAR(args, NULL));
+    int retval = 0;
+    amxd_dm_t* dm = hosts_manager_get_dm();
+    const char* phy_address = GET_CHAR(args, "AccessControlId");
+    const char* schedule_id = GET_CHAR(args, "ScheduleId");
+    amxd_object_t* ac_sched_obj = NULL;
+
+    ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress=='%s'].Schedule.[Alias=='%s'].",
+                                 phy_address, schedule_id);
+    if((ac_sched_obj != NULL) && hosts_scheduler_is_flex_time(ac_sched_obj)) {
+        hosts_scheduler_flex_time_start_day(phy_address, ac_sched_obj);
+    } else {
+        if(!hosts_scheduler_is_flex_active(ac_sched_obj)) {
+            retval = hosts_accesscontroller_allow_host(phy_address);
+        }
+    }
+
+    return retval;
 }
 
 int hosts_accesscontroller_end_interval_wrapper(UNUSED const char* function_name,
                                                 amxc_var_t* args,
                                                 UNUSED amxc_var_t* ret) {
-    return hosts_accesscontroller_block_host(GET_CHAR(args, NULL));
+    int retval = 0;
+    amxd_dm_t* dm = hosts_manager_get_dm();
+    const char* phy_address = GET_CHAR(args, "AccessControlId");
+    const char* schedule_id = GET_CHAR(args, "ScheduleId");
+    amxd_object_t* ac_sched_obj = NULL;
+
+    ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress=='%s'].Schedule.[Alias=='%s'].",
+                                 phy_address, schedule_id);
+    if((ac_sched_obj != NULL) && hosts_scheduler_is_flex_time(ac_sched_obj)) {
+        hosts_scheduler_flex_time_stop_day(phy_address, ac_sched_obj);
+    } else {
+        if(!hosts_scheduler_is_flex_active(ac_sched_obj)) {
+            retval = hosts_accesscontroller_block_host(phy_address);
+        }
+    }
+
+    return retval;
 }

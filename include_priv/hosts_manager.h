@@ -82,6 +82,22 @@ int _hosts_manager_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 PRIVATE
 amxd_dm_t* hosts_manager_get_dm(void);
 
+PRIVATE
+amxc_var_t* hosts_manager_get_config(void);
+
+// event handlers
+void _hosts_active_changed(const cstring_t const event_name,
+                           const amxc_var_t* const event_data,
+                           void* const priv);
+
+void _hosts_added(const cstring_t const event_name,
+                  const amxc_var_t* const event_data,
+                  void* const priv);
+
+
+void _hosts_removed(const cstring_t const event_name,
+                    const amxc_var_t* const event_data,
+                    void* const priv);
 #ifdef __cplusplus
 }
 #endif

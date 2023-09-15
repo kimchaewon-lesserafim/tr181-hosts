@@ -87,6 +87,12 @@ amxd_status_t _check_schedule(amxd_object_t* const object,
                               amxc_var_t* const retval,
                               void* priv);
 
+amxd_status_t _ac_time_tracker_cleanup(amxd_object_t* const object,
+                                       amxd_param_t* const p,
+                                       amxd_action_t reason,
+                                       const amxc_var_t* const args,
+                                       amxc_var_t* const retval,
+                                       void* priv);
 // Event handlers
 void _ac_event_ac_added(const char* const event_name,
                         const amxc_var_t* const event_data,

@@ -185,10 +185,10 @@ void hosts_sync_add_remove_success(void** state) {
 
     assert_int_equal(hosts_sync_init(&dm, &parser), 0);
 
-    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching), 0);
-    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_start_matching), 0);
-    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching), 0);
-    assert_int_equal(hosts_query_cb("ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_stop_matching), 0);
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_start_matching);
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", NULL, gmap_query_expression_start_matching);
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_stop_matching);
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", NULL, gmap_query_expression_stop_matching);
 
     assert_int_equal(hosts_sync_cleanup(), 0);
 
@@ -210,8 +210,8 @@ void hosts_sync_add_remove_failure(void** state) {
 
     assert_int_equal(hosts_sync_init(&dm, &parser), 0);
 
-    assert_int_equal(hosts_query_cb("ID-is-not-there", gmap_query_expression_start_matching), -1);
-    assert_int_equal(hosts_query_cb("ID-is-not-there", gmap_query_expression_stop_matching), -1);
+    hosts_query_cb(NULL, "ID-is-not-there", NULL, gmap_query_expression_start_matching);
+    hosts_query_cb(NULL, "ID-is-not-there", NULL, gmap_query_expression_stop_matching);
 
     assert_int_equal(hosts_sync_cleanup(), 0);
 

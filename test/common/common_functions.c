@@ -118,8 +118,7 @@ void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "removeAccessControl", AMXO_FUNC(_removeAccessControl)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "addscheduleAccessControl", AMXO_FUNC(_addscheduleAccessControl)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "removeScheduleAccessControl", AMXO_FUNC(_removeScheduleAccessControl)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "blockHost", AMXO_FUNC(_blockHost)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "allowHost", AMXO_FUNC(_allowHost)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "ac_time_tracker_cleanup", AMXO_FUNC(_ac_time_tracker_cleanup)), 0);
 
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_ac_added", AMXO_FUNC(_ac_event_ac_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_ac_changed", AMXO_FUNC(_ac_event_ac_changed)), 0);
@@ -127,6 +126,10 @@ void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_added", AMXO_FUNC(_ac_event_schedule_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_changed", AMXO_FUNC(_ac_event_schedule_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_removed", AMXO_FUNC(_ac_event_schedule_removed)), 0);
+
+    assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_active_changed", AMXO_FUNC(_hosts_active_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_added", AMXO_FUNC(_hosts_added)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_removed", AMXO_FUNC(_hosts_removed)), 0);
 }
 
 amxc_var_t* build_check_arg_ac_id(amxd_object_t* ac_obj) {
