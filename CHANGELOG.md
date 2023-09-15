@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.1 - 2023-09-15(06:50:36 +0000)
+
+### Fixes
+
+- [tr181-pcm] All the plugins that are register to PCM should set the pcm_svc_config
+
+### Other
+
+- [TR181-Hosts] Integrate empty string condition as StartTime
+
 ## Release v0.2.0 - 2023-09-07(10:15:09 +0000)
 
 ### New
