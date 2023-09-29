@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.3 - 2023-09-29(12:12:05 +0000)
+
+### Other
+
+- [TR181-Hosts] Remove RPC methods
+
 ## Release v0.2.2 - 2023-09-15(09:05:37 +0000)
 
 ### Other
