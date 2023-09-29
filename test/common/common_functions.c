@@ -114,10 +114,6 @@ amxd_status_t _dummy_dmstats_func(UNUSED amxd_object_t* object,
 
 void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "check_schedule", AMXO_FUNC(_check_schedule)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "scheduleAccessControl", AMXO_FUNC(_scheduleAccessControl)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "removeAccessControl", AMXO_FUNC(_removeAccessControl)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "addscheduleAccessControl", AMXO_FUNC(_addscheduleAccessControl)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "removeScheduleAccessControl", AMXO_FUNC(_removeScheduleAccessControl)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_time_tracker_cleanup", AMXO_FUNC(_ac_time_tracker_cleanup)), 0);
 
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_ac_added", AMXO_FUNC(_ac_event_ac_added)), 0);

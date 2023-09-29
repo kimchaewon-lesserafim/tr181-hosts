@@ -113,31 +113,6 @@ void _ac_event_schedule_removed(const char* const event_name,
                                 const amxc_var_t* const event_data,
                                 void* const priv);
 
-// methods
-amxd_status_t _blockHost(amxd_object_t* object,
-                         amxd_function_t* func,
-                         amxc_var_t* args,
-                         amxc_var_t* ret);
-amxd_status_t _allowHost(amxd_object_t* object,
-                         amxd_function_t* func,
-                         amxc_var_t* args,
-                         amxc_var_t* ret);
-amxd_status_t _scheduleAccessControl(amxd_object_t* object,
-                                     amxd_function_t* func,
-                                     amxc_var_t* args,
-                                     amxc_var_t* ret);
-amxd_status_t _removeAccessControl(amxd_object_t* object,
-                                   amxd_function_t* func,
-                                   amxc_var_t* args,
-                                   amxc_var_t* ret);
-amxd_status_t _addscheduleAccessControl(amxd_object_t* object,
-                                        amxd_function_t* func,
-                                        amxc_var_t* args,
-                                        amxc_var_t* ret);
-amxd_status_t _removeScheduleAccessControl(amxd_object_t* object,
-                                           amxd_function_t* func,
-                                           amxc_var_t* args,
-                                           amxc_var_t* ret);
 #ifdef __cplusplus
 }
 #endif
