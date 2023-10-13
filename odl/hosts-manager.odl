@@ -1,5 +1,7 @@
 #!/usr/bin/amxrt
 
+#include "mod_sahtrace.odl";
+
 %config {
     name = "hosts-manager";
 
@@ -27,15 +29,15 @@
     // SAHTRACE
     sahtrace = {
         type = "auto",
-        level = 200
+        level = "${default_log_level}"
     };
-    trace-zones = { 
-        hosts-mngr = 200,
-        hosts-sync = 200,
-        hosts-scheduler = 200,
-        hosts-dm-ac = 200,
-        hosts-ac = 200,
-        scheduler-amxp = 200
+    trace-zones = {
+        hosts-mngr = "${default_trace_zone_level}",
+        hosts-sync = "${default_trace_zone_level}",
+        hosts-scheduler = "${default_trace_zone_level}",
+        hosts-dm-ac = "${default_trace_zone_level}",
+        hosts-ac = "${default_trace_zone_level}",
+        scheduler-amxp = "${default_trace_zone_level}"
     };
     // PCM
     pcm_svc_config = {
@@ -58,7 +60,6 @@ import "mod-dmext.so";
 requires "NetModel.Intf.";
 requires "Devices.";
 
-#include "mod_sahtrace.odl";
 include "${definition_file}";
 #include "extensions/";
 
