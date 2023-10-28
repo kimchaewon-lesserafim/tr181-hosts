@@ -65,7 +65,6 @@ requires "NetModel.Intf.";
 requires "Devices.";
 
 include "${definition_file}";
-#include "extensions/";
 
 %define {
     entry-point "${name}".hosts_manager_main;
