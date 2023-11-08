@@ -148,6 +148,7 @@ void hosts_sync_init_success(void** state) {
 
 
     assert_int_equal(hosts_sync_init(&dm, &parser), 0);
+
     assert_int_equal(hosts_sync_cleanup(), 0);
 }
 
@@ -176,6 +177,8 @@ void hosts_sync_add_remove_success(void** state) {
     will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
     amxc_var_t* device = NULL;
+    amxd_object_t* host = NULL;
+    char* dhcp_path = NULL;
 
     amxd_object_t* interface = NULL;
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
@@ -184,14 +187,17 @@ void hosts_sync_add_remove_success(void** state) {
     expect_value(__wrap_gmap_query_close, query, &query);
 
     assert_int_equal(hosts_sync_init(&dm, &parser), 0);
-
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_start_matching);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", NULL, gmap_query_expression_start_matching);
+    host = amxd_dm_findf(&dm, "Hosts.Host.1.");
+    dhcp_path = amxd_object_get_value(cstring_t, host, "DHCPClient", NULL);
+    assert_string_equal(dhcp_path, "DHCPv4.Server.Pool.lan.Client.1.");
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_stop_matching);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", NULL, gmap_query_expression_stop_matching);
 
     assert_int_equal(hosts_sync_cleanup(), 0);
 
+    free(dhcp_path);
 }
 
 void hosts_sync_add_remove_failure(void** state) {

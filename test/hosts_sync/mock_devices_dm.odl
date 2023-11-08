@@ -7,7 +7,7 @@ object Devices {
         string Tags="lan edev mac physical eth";
         string InterfaceName="";
         string DHCPv4Client="DHCPv4.Server.Pool.lan.Client.1.";
-        string DHCPv6Client="DHCPv6.Server.Pool.lan.Client.1.";
+        string DHCPv6Client="";
         string Name="HostName_test";
         string IPAddress="255.255.255.255";
         int32 Index;

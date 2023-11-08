@@ -63,6 +63,7 @@
 #include <string.h>
 
 #define ME "hosts-sync"
+#define str_empty(x) (x == NULL || *x == 0)
 
 typedef struct hosts_sync_info {
     amxc_string_t* path;
@@ -357,10 +358,10 @@ static amxs_status_t sync_param_action_cb_dhcpclient (UNUSED const amxs_sync_ent
     dhcpclient = GETP_CHAR(&device, "0.0.DHCPv4Client");
     dhcpv6client = GETP_CHAR(&device, "0.0.DHCPv6Client");
 
-    if(NULL != dhcpclient) {
+    if(!str_empty(dhcpclient)) {
         amxc_var_add(cstring_t, &dhcpclients, dhcpclient);
     }
-    if(NULL != dhcpv6client) {
+    if(!str_empty(dhcpv6client)) {
         amxc_var_add(cstring_t, &dhcpclients, dhcpv6client);
     }
 
@@ -369,6 +370,7 @@ static amxs_status_t sync_param_action_cb_dhcpclient (UNUSED const amxs_sync_ent
 
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_select_pathf(&trans, "%s", hostpath);
+
     amxd_trans_set_value(csv_string_t, &trans, amxc_var_key(params), amxc_string_get(&csv_dhcpclients, 0));
 
     rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
