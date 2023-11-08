@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.2 - 2023-11-08(08:19:08 +0000)
+
+### Fixes
+
+- Device.Hosts.Host.{i}.DHCPClient parameter is having invalid DHCP path
+
 ## Release v0.3.1 - 2023-10-28(07:15:09 +0000)
 
 ### Changes
