@@ -82,6 +82,7 @@ typedef struct _hosts_gmap_handles {
 static _hosts_gmap_handles_t hosts_gmap_handles;
 static amxc_llist_t sync_info;
 static gmap_query_t* query = NULL;
+static amxp_timer_t* retry_timer = NULL;
 
 /**
  *  Get the corresponding sync information entry for the object
@@ -437,6 +438,35 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxs_sync_ctx_add_object(ctx, obj);
 }
 
+/*                      *** TEMPORARY WORKAROUND ***
+ ****************************
+    START A TIMER TO TRY TO OPEN A GMAP QUERY.
+    IT CAN HAPPEN THAT DURING BOOT GMAP-SERVER IS NOT VERY RESPONSIVE
+
+    THIS FUNCTION WILL TRY TO OPEN A GMAP QUERY
+    WHEN IT FAILS THE TIMER IS RESTARTED
+    THE TIMEOUT WILL BE DOUBLED AS LONG AS IT IS BELOW 20 SECONDS
+
+    A GOOD/BETTER SOLUTION WOULD BE THAT LIBGAMP-CLIENT PROVIDES AN ASYNCHRONOUS
+    IMPLEMENTATION OF THE OPEN QUERY FUNCTION.
+
+ */
+static void hosts_try_open_gmap_query(UNUSED amxp_timer_t* timer, UNUSED void* priv) {
+    static int timeout = 1000;
+    when_not_null(query, exit);
+
+    query = gmap_query_open_ext("lan and not self and physical", "Hosts", hosts_query_cb, NULL);
+    if(query == NULL) {
+        if(timeout < 20000) {
+            timeout = timeout * 2;
+        }
+        amxp_timer_start(retry_timer, timeout);
+    }
+
+exit:
+    return;
+}
+
 int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     int rv = -1;
     hosts_gmap_handles.ctx = NULL;
@@ -454,9 +484,13 @@ int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     when_null_trace(hosts_gmap_handles.ctx, exit, ERROR, "gMap data model not found 'Devices.Device' - is gmap-server running?");
 
     gmap_client_init(hosts_gmap_handles.ctx);
-
     query = gmap_query_open_ext("lan and not self and physical", "Hosts", hosts_query_cb, NULL);
-    when_null_trace(query, exit, ERROR, "Failed to open Gmap query Hosts");
+    /* *** TEMPORARY WORKAROUND - SEE FUNCTION ABOVE THIS ONE *** */
+    if(query == NULL) {
+        amxp_timer_new(&retry_timer, hosts_try_open_gmap_query, NULL);
+        amxp_timer_start(retry_timer, 10000);
+    }
+
     rv = 0;
 
 exit:
@@ -467,6 +501,7 @@ int hosts_sync_cleanup(void) {
     gmap_query_close(query);
     netmodel_cleanup();
     amxc_llist_clean(&sync_info, delete_item);
+    amxp_timer_delete(&retry_timer);
     return 0;
 }
 

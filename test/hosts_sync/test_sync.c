@@ -168,7 +168,7 @@ void hosts_sync_init_failure(void** state) {
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, NULL);
 
-    assert_int_equal(hosts_sync_init(&dm, &parser), -1);
+    assert_int_equal(hosts_sync_init(&dm, &parser), 0);
 }
 
 void hosts_sync_add_remove_success(void** state) {

@@ -196,5 +196,5 @@ void hosts_manager_init_failure(void** state) {
     will_return(__wrap_amxb_be_who_has, bus_ctx);
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, NULL);
-    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), -1);
+    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
 }

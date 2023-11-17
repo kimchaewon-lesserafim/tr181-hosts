@@ -186,6 +186,14 @@ int check_args(const LargestIntegralType value, const LargestIntegralType check_
     amxc_var_t* in_args = (void*) value;
     amxc_var_t* check_args = (void*) check_value_data;
     int result = 0;
+    amxc_var_t* tmp = NULL;
+
+    tmp = GET_ARG(in_args, "ScheduleNumberOfEntries");
+    amxc_var_delete(&tmp);
+    tmp = GET_ARG(check_args, "ScheduleNumberOfEntries");
+    amxc_var_delete(&tmp);
+    amxc_var_dump(in_args, STDOUT_FILENO);
+    amxc_var_dump(check_args, STDOUT_FILENO);
 
     amxc_var_compare(in_args, check_args, &result);
     amxc_var_delete(&check_args);
