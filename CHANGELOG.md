@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.0 - 2024-01-11(09:58:33 +0000)
+
+### New
+
+- [Host Access Control] Allow a number of mac address (MAC + MASK) to be blocked for internet access
+
 ## Release v0.3.3 - 2023-11-17(14:52:34 +0000)
 
 ### Changes
