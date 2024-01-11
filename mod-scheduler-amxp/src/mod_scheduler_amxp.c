@@ -134,6 +134,7 @@ static void callback_enable_disable_address(const char* const sig_name,
         // When there are overlapping schedule items (in time) multiple stop evens
         // will be received, only de-active when the last is stopped.
         ac_schedule->active--;
+
         if(ac_schedule->active == 0) {
             // transition from active to not active
             if(amxm_execute_function(NULL, MOD_HOST_SCHEDULER, "ac-end-interval", &args, &ret) != 0) {
@@ -205,7 +206,7 @@ int scheduler_add_or_change_schedule_amxp(const char* function_name,
                                           amxc_var_t* args,
                                           UNUSED amxc_var_t* ret) {
     // when adding a schedule, one key is mandatory, the other can be optional:
-    // 1. the access controle key (is the access control physaddress) => mandatory
+    // 1. the access controle key (is the access control alias) => mandatory
     // 2. the schedule item key - this is the  access control schedule alias => optional
     int rv = -1;
     const char* ac_id = GET_CHAR(args, "AccessControlId");
@@ -217,7 +218,6 @@ int scheduler_add_or_change_schedule_amxp(const char* function_name,
     // No need to check additional arguments - it is valid to create an invalid schedule
     ac_schedule = scheduler_create(ac_id);
     when_null_trace(ac_schedule, exit, ERROR, "Failed to fetch or create scheduler for '%s'", ac_id);
-
     if((schedule_id != NULL) && (*schedule_id != 0)) {
         const char* start_time = GETP_CHAR(args, "schedule.StartTime");
         uint32_t duration = GETP_UINT32(args, "schedule.Duration");
@@ -233,7 +233,6 @@ int scheduler_add_or_change_schedule_amxp(const char* function_name,
                                             GETP_CHAR(args, "schedule.Day"),
                                             duration);
         amxp_scheduler_enable_item(&ac_schedule->scheduler, schedule_id, GETP_BOOL(args, "schedule.Enable"));
-
         if(strcmp(function_name, "scheduler-add-schedule") == 0) {
             amxp_scheduler_connect(&ac_schedule->scheduler, schedule_id, callback_enable_disable_address, ac_schedule);
         }

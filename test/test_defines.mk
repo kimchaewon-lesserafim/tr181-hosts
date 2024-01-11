@@ -30,7 +30,6 @@ MOCK_WRAP = gmap_query_open_ext	\
 			system	\
 			amxc_ts_now	\
 			amxb_be_who_has \
-			gmap_devices_findByMac \
 			gmap_device_clearTag \
 			gmap_device_setTag
 

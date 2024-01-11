@@ -66,24 +66,69 @@
 
 #define ME "hosts-dm-ac"
 
+static amxd_object_t* find_ac_by_host(amxd_object_t* host_obj) {
+    amxd_object_t* acs_obj = amxd_object_findf(host_obj, ".^.^.AccessControl.");
+    amxc_var_t* prefix = get_prefix_var();
+    amxc_string_t phys_mask_name;
+    amxd_object_t* ac_obj = NULL;
+    const char* host_mac = NULL;
+    uint64_t host_mac_byte = 0;
+
+    amxc_string_init(&phys_mask_name, 0);
+
+    when_null_trace(acs_obj, exit, WARNING, "Cannot get list of access controller object");
+
+    when_null_trace(prefix, exit, ERROR, "No prefix given");
+    amxc_string_setf(&phys_mask_name, "%sPhysAddressMask", amxc_var_constcast(cstring_t, prefix));
+
+    host_mac = GET_CHAR(amxd_object_get_param_value(host_obj, "PhysAddress"), NULL);
+    when_str_empty_trace(host_mac, exit, ERROR, "Cannot get the phys address of the host");
+
+    host_mac_byte = convert_str2mac(host_mac);
+
+    amxd_object_for_each(instance, it, acs_obj) {
+        amxd_object_t* obj = amxc_llist_it_get_data(it, amxd_object_t, it);
+        const char* macaddr = GET_CHAR(amxd_object_get_param_value(obj, "PhysAddress"), NULL);
+        const char* macaddr_mask = GET_CHAR(amxd_object_get_param_value(obj, amxc_string_get(&phys_mask_name, 0)), NULL);
+        uint64_t macaddr_byte = 0;
+        uint64_t macaddr_mask_byte = 0;
+        uint64_t intersect = 1;
+
+        if(!str_empty(macaddr)) {
+            when_str_empty_trace(macaddr_mask, exit, ERROR, "Cannot get the PhysAddressMask of one AccessControl object");
+
+            macaddr_byte = convert_str2mac(macaddr);
+            macaddr_mask_byte = convert_str2mac(macaddr_mask);
+
+            intersect = host_mac_byte & (macaddr_byte & macaddr_mask_byte);
+            if(intersect != 0) {
+                ac_obj = obj;
+                goto exit;
+            }
+        }
+    }
+exit:
+    amxc_string_clean(&phys_mask_name);
+    return ac_obj;
+}
+
 void _hosts_active_changed(UNUSED const cstring_t const event_name,
                            const amxc_var_t* const event_data,
                            UNUSED void* const priv) {
     amxd_object_t* host_obj = NULL;
+    amxd_object_t* ac_obj = NULL;
     bool active = GETP_BOOL(event_data, "parameters.Active.to");
-    const amxc_var_t* var_phy_addr = NULL;
-    const char* phy_address = NULL;
 
     host_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
-    when_null(host_obj, exit);
+    when_null_trace(host_obj, exit, ERROR, "No Host object found");
 
-    var_phy_addr = amxd_object_get_param_value(host_obj, "PhysAddress");
-    phy_address = GET_CHAR(var_phy_addr, NULL);
+    ac_obj = find_ac_by_host(host_obj);
+    when_null_trace(ac_obj, exit, INFO, "No access controller bound to the host %s", amxd_object_get_name(host_obj, AMXD_OBJECT_NAMED))
 
     if(active) {
-        hosts_scheduler_flex_start_timer(phy_address);
+        hosts_scheduler_flex_start_timer(ac_obj);
     } else {
-        hosts_scheduler_flex_stop_timer(phy_address);
+        hosts_scheduler_flex_stop_timer(ac_obj);
     }
 
 exit:
@@ -93,19 +138,35 @@ exit:
 void _hosts_added(UNUSED const cstring_t const event_name,
                   const amxc_var_t* const event_data,
                   UNUSED void* const priv) {
-    const char* phy_address = GETP_CHAR(event_data, "parameters.PhysAddress");
+    amxd_object_t* host_obj = NULL;
+    amxd_object_t* ac_obj = NULL;
     bool active = GETP_BOOL(event_data, "parameters.Active");
 
+    host_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
+    when_null_trace(host_obj, exit, ERROR, "No Host object found");
+
+    ac_obj = find_ac_by_host(host_obj);
+
     if(active) {
-        hosts_scheduler_flex_start_timer(phy_address);
+        hosts_scheduler_flex_start_timer(ac_obj);
     } else {
-        hosts_scheduler_flex_stop_timer(phy_address);
+        hosts_scheduler_flex_stop_timer(ac_obj);
     }
+exit:
+    return;
 }
 
 void _hosts_removed(UNUSED const cstring_t const event_name,
                     const amxc_var_t* const event_data,
                     UNUSED void* const priv) {
-    const char* phy_address = GETP_CHAR(event_data, "parameters.PhysAddress");
-    hosts_scheduler_flex_stop_timer(phy_address);
+    amxd_object_t* host_obj = NULL;
+    amxd_object_t* ac_obj = NULL;
+    host_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
+    when_null_trace(host_obj, exit, ERROR, "No Host object found");
+
+    ac_obj = find_ac_by_host(host_obj);
+
+    hosts_scheduler_flex_stop_timer(ac_obj);
+exit:
+    return;
 }

@@ -54,6 +54,7 @@
 
 #include "hosts_manager.h"
 #include "hosts_sync.h"
+#include "hosts_accesscontroller.h"
 
 #include <netmodel/common_api.h>
 #include "netmodel/client.h"
@@ -63,7 +64,6 @@
 #include <string.h>
 
 #define ME "hosts-sync"
-#define str_empty(x) (x == NULL || *x == 0)
 
 typedef struct hosts_sync_info {
     amxc_string_t* path;

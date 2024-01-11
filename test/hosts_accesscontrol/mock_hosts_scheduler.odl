@@ -4,6 +4,8 @@
     hosts-manager = {
         mod-dir = "../common/modules"
     };
+
+    prefix_ = "";
 }
 
 %populate {

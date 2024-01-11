@@ -79,6 +79,9 @@ amxd_dm_t* hosts_manager_get_dm(void);
 PRIVATE
 amxc_var_t* hosts_manager_get_config(void);
 
+PRIVATE
+amxo_parser_t* hosts_manager_get_parser(void);
+
 // event handlers
 void _hosts_active_changed(const cstring_t const event_name,
                            const amxc_var_t* const event_data,

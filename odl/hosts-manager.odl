@@ -4,6 +4,7 @@
 
 %config {
     name = "hosts-manager";
+    prefix_ = "X_PRPL-COM_";
 
     import-dbg = false;
 

@@ -57,6 +57,7 @@
 #include "hosts_manager.h"
 #include "hosts_scheduler.h"
 #include "hosts_accesscontroller.h"
+#include "hosts_accesscontroller_info.h"
 
 #include <amxm/amxm.h>
 #include <amxd/amxd_dm.h>
@@ -95,7 +96,7 @@ static int get_scheduler_info(amxd_object_t* ac_obj, amxd_object_t* ac_schedule_
         amxc_var_set_key(schedule, "ScheduleId", var, AMXC_VAR_FLAG_DEFAULT);
     }
 
-    var = amxc_var_get_key(ac, "PhysAddress", AMXC_VAR_FLAG_DEFAULT);
+    var = amxc_var_get_key(ac, "Alias", AMXC_VAR_FLAG_DEFAULT);
     amxc_var_take_it(var);
     amxc_var_set_key(ac, "AccessControlId", var, AMXC_VAR_FLAG_DEFAULT);
 
@@ -104,7 +105,6 @@ static int get_scheduler_info(amxd_object_t* ac_obj, amxd_object_t* ac_schedule_
         var = GET_ARG(ac, "Enable");
         amxc_var_set(bool, var, false);
     }
-
     return 0;
 }
 
@@ -113,9 +113,11 @@ static int add_schedule(UNUSED amxd_object_t* hosts_obj, amxd_object_t* schedule
     amxd_object_t* ac_obj = NULL;
 
     ac_obj = amxd_object_findf(schedule_obj, ".^.^");
+    when_null_trace(ac_obj, exit, ERROR, "no access control object  given");
 
     rv = hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
-
+    when_false_trace(rv, exit, ERROR, "Unable to add ac schedule for %s", amxd_object_get_name(ac_obj, AMXD_OBJECT_NAMED));
+exit:
     return rv;
 }
 
@@ -214,6 +216,8 @@ int hosts_scheduler_update_ac_schedule(amxd_object_t* ac_obj) {
     amxc_var_init(&args);
     amxc_var_init(&ret);
 
+    when_null_trace(ac_obj, exit, ERROR, "Access control object is null to update scheduler");
+
     get_scheduler_info(ac_obj, NULL, &args);
 
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
@@ -226,7 +230,7 @@ exit:
     return rv;
 }
 
-int hosts_scheduler_remove_all_ac_schedules(const char* physaddress) {
+int hosts_scheduler_remove_all_ac_schedules(amxd_object_t* ac_obj) {
     int rv = -1;
     amxc_var_t var;
     amxc_var_t ret;
@@ -234,10 +238,10 @@ int hosts_scheduler_remove_all_ac_schedules(const char* physaddress) {
     amxc_var_init(&var);
     amxc_var_init(&ret);
 
-    when_str_empty(physaddress, exit);
+    when_null(ac_obj, exit);
 
-    amxc_var_set_type(&var, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_key(cstring_t, &var, "AccessControlId", physaddress);
+    get_scheduler_info(ac_obj, NULL, &var);
+
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-reset", &var, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-reset from '%s' failed", scheduler.controller);
@@ -257,6 +261,9 @@ int hosts_scheduler_add_ac_schedule(amxd_object_t* ac_obj,
 
     amxc_var_init(&ret);
     amxc_var_init(&args);
+
+    when_null_trace(ac_obj, exit, WARNING, "No access controller object link to schedule object");
+    when_null_trace(ac_schedule_obj, exit, WARNING, "No schedule object given");
 
     get_scheduler_info(ac_obj, ac_schedule_obj, &args);
 

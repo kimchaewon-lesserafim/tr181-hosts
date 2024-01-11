@@ -54,6 +54,7 @@
 
 #include "hosts_manager.h"
 #include "hosts_accesscontroller.h"
+#include "hosts_accesscontroller_info.h"
 #include "hosts_scheduler.h"
 #include "gmap/gmap_devices.h"
 #include "gmap/gmap_device.h"
@@ -65,13 +66,14 @@
 
 #define ME "hosts-ac"
 
-static int hosts_accesscontroller_update_in_gmap(const cstring_t phy_address, bool allow) {
+
+
+static int hosts_accesscontroller_update_in_gmap(const char* dev_key, bool allow) {
     int rv = -1;
     bool ok = false;
-    char* dev_key = NULL;
 
-    dev_key = gmap_devices_findByMac(phy_address);
-    when_null_trace(dev_key, exit, ERROR, "No device for %s", phy_address);
+    when_null_trace(dev_key, exit, ERROR, "No device key given");
+
     if(allow) {
         ok = gmap_device_clearTag(dev_key, "wanblock", NULL, gmap_traverse_this);
     } else {
@@ -80,23 +82,18 @@ static int hosts_accesscontroller_update_in_gmap(const cstring_t phy_address, bo
     rv = ok? 0:1;
 
 exit:
-    free(dev_key);
     return rv;
 }
 
-int hosts_accesscontrol_enforce(const cstring_t phy_address, const bool force) {
+int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUSED const char* phys_addr) {
     int rv = 0;
-    amxd_object_t* ac_obj = NULL;
     bool allow_access = false;
-    bool current_access = true;
     const cstring_t policy = NULL;
     amxc_var_t* config = hosts_manager_get_config();
 
-    ac_obj = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
-    when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", phy_address);
+    when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", dev_key);
 
     policy = GET_CHAR(amxd_object_get_param_value(ac_obj, "AccessPolicy"), NULL);
-    current_access = amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL);
 
     if(!amxd_object_get_value(bool, ac_obj, "Enable", NULL)) {
         // If accesscontrol is disabled -> always allow
@@ -130,16 +127,12 @@ int hosts_accesscontrol_enforce(const cstring_t phy_address, const bool force) {
     }
 
     // Allow or block access based on previously determined conditions
-    // If current_access is already what it should be, do not update it
-    // unless the force parameter is set (used when the address is changed or a new instance was created)
-    if((allow_access != current_access) || force) {
-        if(allow_access) {
-            rv = hosts_accesscontroller_allow_host(phy_address);
-            SAH_TRACE_ERROR("Allow Host PhysAddress: %s - %i!", phy_address, rv);
-        } else {
-            rv = hosts_accesscontroller_block_host(phy_address);
-            SAH_TRACE_ERROR("Block Host PhysAddress: %s - %i!", phy_address, rv);
-        }
+    if(allow_access) {
+        rv = hosts_accesscontroller_allow_host(ac_obj, dev_key);
+        SAH_TRACE_ERROR("Allow Host key : %s - %i!", dev_key, rv);
+    } else {
+        rv = hosts_accesscontroller_block_host(ac_obj, dev_key);
+        SAH_TRACE_ERROR("Block Host key: %s - %i!", dev_key, rv);
     }
 
     // this will active or deactive the schedules if needed.
@@ -149,37 +142,34 @@ exit:
     return rv;
 }
 
-int hosts_accesscontroller_allow_host(const cstring_t phy_address) {
+int hosts_accesscontroller_allow_host(amxd_object_t* ac_obj, const char* dev_key) {
     int rv = -1;
-    amxd_object_t* accesscontrol_object = NULL;
 
-    accesscontrol_object = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
-    if(accesscontrol_object != NULL) {
-        rv = amxd_object_set_value(bool, accesscontrol_object, "CurrentAccess", true);
-        when_failed_trace(rv, exit, ERROR, "Allow host physaddress '%s' failed: %i!", phy_address, rv);
+    if(ac_obj != NULL) {
+        SAH_TRACEZ_INFO(ME, "Change CurrentAccess to true");
+        rv = amxd_object_set_value(bool, ac_obj, "CurrentAccess", true);
+        when_failed_trace(rv, exit, ERROR, "Allow host key '%s' failed: %i!", dev_key, rv);
     }
 
-    SAH_TRACEZ_INFO(ME, "Allowing host physaddress '%s'", phy_address);
-    rv = hosts_accesscontroller_update_in_gmap(phy_address, true);
-    when_failed_trace(rv, exit, ERROR, "Allow host physaddress '%s' failed: %i!", phy_address, rv);
-
+    SAH_TRACEZ_INFO(ME, "Allowing host key '%s'", dev_key);
+    rv = hosts_accesscontroller_update_in_gmap(dev_key, true);
+    when_failed_trace(rv, exit, ERROR, "Allow host key '%s' failed: %i!", dev_key, rv);
 exit:
     return rv;
 }
 
-int hosts_accesscontroller_block_host(const cstring_t phy_address) {
+int hosts_accesscontroller_block_host(amxd_object_t* ac_obj, const char* dev_key) {
     int rv = -1;
-    amxd_object_t* accesscontrol_object = NULL;
 
-    accesscontrol_object = amxd_dm_findf(hosts_manager_get_dm(), "Hosts.AccessControl.[PhysAddress=='%s']", phy_address);
-    if(accesscontrol_object != NULL) {
-        rv = amxd_object_set_value(bool, accesscontrol_object, "CurrentAccess", false);
-        when_failed_trace(rv, exit, ERROR, "Block host physaddress '%s' failed: %i!", phy_address, rv);
+    if(ac_obj != NULL) {
+        SAH_TRACEZ_INFO(ME, "Change CurrentAccess to false");
+        rv = amxd_object_set_value(bool, ac_obj, "CurrentAccess", false);
+        when_failed_trace(rv, exit, ERROR, "Block host key '%s' failed: %i!", dev_key, rv);
     }
 
-    SAH_TRACEZ_INFO(ME, "Blocking host physaddress '%s'", phy_address);
-    rv = hosts_accesscontroller_update_in_gmap(phy_address, false);
-    when_failed_trace(rv, exit, ERROR, "Block host physaddress '%s' failed: %i!", phy_address, rv);
+    SAH_TRACEZ_INFO(ME, "Blocking host key '%s'", dev_key);
+    rv = hosts_accesscontroller_update_in_gmap(dev_key, false);
+    when_failed_trace(rv, exit, ERROR, "Block host key '%s' failed: %i!", dev_key, rv);
 
 exit:
     return rv;
@@ -190,20 +180,28 @@ int hosts_accesscontroller_start_interval_wrapper(UNUSED const char* function_na
                                                   UNUSED amxc_var_t* ret) {
     int retval = 0;
     amxd_dm_t* dm = hosts_manager_get_dm();
-    const char* phy_address = GET_CHAR(args, "AccessControlId");
+    const char* ac_alias = GET_CHAR(args, "AccessControlId");
     const char* schedule_id = GET_CHAR(args, "ScheduleId");
     amxd_object_t* ac_sched_obj = NULL;
+    ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.%s.Schedule.[Alias=='%s'].",
+                                 ac_alias, schedule_id);
 
-    ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress=='%s'].Schedule.[Alias=='%s'].",
-                                 phy_address, schedule_id);
     if((ac_sched_obj != NULL) && hosts_scheduler_is_flex_time(ac_sched_obj)) {
-        hosts_scheduler_flex_time_start_day(phy_address, ac_sched_obj);
+        hosts_scheduler_flex_time_start_day(ac_sched_obj);
     } else {
         if(!hosts_scheduler_is_flex_active(ac_sched_obj)) {
-            retval = hosts_accesscontroller_allow_host(phy_address);
+            amxd_object_t* ac_obj = amxd_object_findf(ac_sched_obj, ".^.^");
+            host_ac_info_t* info = NULL;
+            when_null_trace(ac_obj, exit, ERROR, "No access controller link to schedule object");
+            info = (host_ac_info_t*) ac_obj->priv;
+            when_null_trace(info, exit, ERROR, "No private data from controller");
+            amxc_var_for_each(entry, info->lan_devices_ht) {
+                retval = hosts_accesscontroller_allow_host(ac_obj, amxc_var_key(entry));
+                when_failed_trace(retval, exit, ERROR, "Cannot allow host %s", amxc_var_key(entry));
+            }
         }
     }
-
+exit:
     return retval;
 }
 
@@ -212,19 +210,27 @@ int hosts_accesscontroller_end_interval_wrapper(UNUSED const char* function_name
                                                 UNUSED amxc_var_t* ret) {
     int retval = 0;
     amxd_dm_t* dm = hosts_manager_get_dm();
-    const char* phy_address = GET_CHAR(args, "AccessControlId");
+    const char* ac_alias = GET_CHAR(args, "AccessControlId");
     const char* schedule_id = GET_CHAR(args, "ScheduleId");
     amxd_object_t* ac_sched_obj = NULL;
 
-    ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress=='%s'].Schedule.[Alias=='%s'].",
-                                 phy_address, schedule_id);
+    ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.%s.Schedule.[Alias=='%s'].",
+                                 ac_alias, schedule_id);
     if((ac_sched_obj != NULL) && hosts_scheduler_is_flex_time(ac_sched_obj)) {
-        hosts_scheduler_flex_time_stop_day(phy_address, ac_sched_obj);
+        hosts_scheduler_flex_time_stop_day(ac_sched_obj);
     } else {
         if(!hosts_scheduler_is_flex_active(ac_sched_obj)) {
-            retval = hosts_accesscontroller_block_host(phy_address);
+            amxd_object_t* ac_obj = amxd_object_findf(ac_sched_obj, ".^.^");
+            host_ac_info_t* info = NULL;
+            when_null_trace(ac_obj, exit, ERROR, "No access controller link to schedule object");
+            info = (host_ac_info_t*) ac_obj->priv;
+            when_null_trace(info, exit, ERROR, "No private data from controller");
+            amxc_var_for_each(entry, info->lan_devices_ht) {
+                retval = hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry));
+                when_failed_trace(retval, exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+            }
         }
     }
-
+exit:
     return retval;
 }

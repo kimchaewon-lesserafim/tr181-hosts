@@ -71,6 +71,7 @@
 #include "dm_hosts_accesscontrol.h"
 #include "dm_hosts_accesscontrol.h"
 #include "hosts_scheduler.h"
+#include "hosts_accesscontroller_info.h"
 
 #include "../common/mock.h"
 #include "../common/common_functions.h"
@@ -151,19 +152,22 @@ int test_setup(UNUSED void** state) {
     expect_check(dummy_func, args, check_args, check_data);
     assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
 
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
+    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:01','FF:FF:FF:FF:FF:FF')");
+    will_return(__wrap_gmap_query_open_ext, &query);
+    test_handle_events();
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
     expect_string(dummy_func, function_name, "scheduler-change-schedule");
     check_data = build_check_arg(ac_obj, NULL);
     expect_check(dummy_func, args, check_args, check_data);
-    test_handle_events();
+    mock_gmap_resolve_match_devices("the_key", "80:E8:2C:00:00:01", query, true);
 
     return 0;
 }
 
 int test_teardown(UNUSED void** state) {
     amxc_var_t* check_data = NULL;
+    expect_value(__wrap_gmap_query_close, query, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
     amxo_resolver_import_close_all();
     expect_string(dummy_func, function_name, "scheduler-clean");
@@ -203,16 +207,12 @@ void hosts_can_add_schedule(void** state) {
     ac_sched_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.1.");
     assert_non_null(ac_sched_obj);
 
-    // 2. the device wil lbe blocked by default, the scheduler will unblock if needed.
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
+    // 2. the device will be blocked by default, the scheduler will unblock if needed.
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
     // 3. The add instance event should be handled and the scheduler add function must be called
     expect_string(dummy_func, function_name, "scheduler-add-schedule");
     check_data = build_check_arg(ac_obj, ac_sched_obj);
-    expect_check(dummy_func, args, check_args, check_data);
-    expect_string(dummy_func, function_name, "scheduler-change-schedule");
-    check_data = build_check_arg(ac_obj, NULL);
     expect_check(dummy_func, args, check_args, check_data);
     test_handle_events();
 
@@ -283,7 +283,6 @@ void hosts_can_remove_schedule(void** state) {
     assert_null(ac_sched_obj);
 
     // 2. the scheduler change function must be called
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     expect_string(dummy_func, function_name, "scheduler-remove-schedule");
     expect_check(dummy_func, args, check_args, check_data);
@@ -318,15 +317,11 @@ void hosts_can_add_schedule_with_empty_starttime(void** state) {
     assert_non_null(ac_sched_obj);
 
     // 2. the device wil lbe blocked by default, the scheduler will unblock if needed.
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
     // 3. The add instance event should be handled and the scheduler add function must be called
     expect_string(dummy_func, function_name, "scheduler-add-schedule");
     check_data = build_check_arg(ac_obj, ac_sched_obj);
-    expect_check(dummy_func, args, check_args, check_data);
-    expect_string(dummy_func, function_name, "scheduler-change-schedule");
-    check_data = build_check_arg(ac_obj, NULL);
     expect_check(dummy_func, args, check_args, check_data);
     test_handle_events();
 
@@ -373,12 +368,12 @@ void hosts_can_add_schedule_with_empty_starttime_for_other_day(void** state) {
     ac_sched_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.4.");
     assert_non_null(ac_sched_obj);
 
+    // 2. the device wil lbe blocked by default, the scheduler will unblock if needed.
+    mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
+
     // 3. The add instance event should be handled and the scheduler add function must be called
     expect_string(dummy_func, function_name, "scheduler-add-schedule");
     check_data = build_check_arg(ac_obj, ac_sched_obj);
-    expect_check(dummy_func, args, check_args, check_data);
-    expect_string(dummy_func, function_name, "scheduler-change-schedule");
-    check_data = build_check_arg(ac_obj, NULL);
     expect_check(dummy_func, args, check_args, check_data);
     test_handle_events();
 
@@ -394,10 +389,9 @@ void hosts_can_start_schedule_with_empty_starttime(void** state) {
     amxc_var_init(&ret);
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
-    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "cpe-AccessControl-1");
     amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-2");
 
     assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);
@@ -448,6 +442,7 @@ void hosts_can_change_schedule_with_empty_starttime(void** state) {
     amxc_var_t* check_data = NULL;
     amxd_trans_t transaction;
     time_tracker_t* tr = NULL;
+    host_ac_info_t* info = NULL;
     amxc_var_t args;
     amxc_var_t ret;
 
@@ -485,14 +480,12 @@ void hosts_can_change_schedule_with_empty_starttime(void** state) {
 
     test_handle_events();
 
-    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "cpe-AccessControl-1");
     amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-2");
 
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
     assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-end-interval", &args, &ret), 0);
 
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);
 
@@ -500,7 +493,9 @@ void hosts_can_change_schedule_with_empty_starttime(void** state) {
     amxp_timers_check();
 
     assert_non_null(ac_obj->priv);
-    tr = (time_tracker_t*) ac_obj->priv;
+    info = (host_ac_info_t*) ac_obj->priv;
+    assert_non_null(info);
+    tr = info->tr;
     assert_non_null(tr->timer);
     assert_int_equal(tr->remaining_time, 5);
     assert_string_equal(tr->schedule_id, "cpe-Schedule-2");
@@ -526,17 +521,15 @@ void hosts_can_stop_schedule_with_empty_starttime(void** state) {
     amxc_var_init(&ret);
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
-    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "cpe-AccessControl-1");
     amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-2");
 
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
     assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-end-interval", &args, &ret), 0);
 
     ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
     assert_non_null(ac_obj);
-    assert_null(ac_obj->priv);
 
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
@@ -550,10 +543,9 @@ void hosts_can_start_other_schedule_with_empty_starttime(void** state) {
     amxc_var_init(&ret);
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
-    mock_gmap_expect_findByMac("80:E8:2C:2E:00:01", "the_key");
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
-    amxc_var_add_key(cstring_t, &args, "AccessControlId", "80:E8:2C:2E:00:01");
+    amxc_var_add_key(cstring_t, &args, "AccessControlId", "cpe-AccessControl-1");
     amxc_var_add_key(cstring_t, &args, "ScheduleId", "cpe-Schedule-4");
 
     assert_int_equal(amxm_execute_function(NULL, "host-scheduler", "ac-start-interval", &args, &ret), 0);

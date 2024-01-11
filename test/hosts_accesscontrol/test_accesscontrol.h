@@ -71,9 +71,9 @@ int test_setup(void** state);
 int test_teardown(void** state);
 
 void hosts_can_add_accesscontrol(void** state);
-void hosts_scheduler_can_block_device(void** state);
-void hosts_scheduler_can_allow_device(void** state);
+void hosts_can_not_add_overlapping_accesscontrol(void** state);
 void hosts_can_change_accesscontrol_policy(void** state);
+void hosts_can_change_accesscontrol_origin(void** state);
 void hosts_can_change_accesscontrol_physaddress(void** state);
 void hosts_can_disable_accesscontrol(void** state);
 void hosts_can_enable_accesscontrol(void** state);

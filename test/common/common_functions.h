@@ -97,4 +97,6 @@ void mock_gmap_expect_clearTag(const char* the_key,
                                const char* the_expression,
                                gmap_traverse_mode_t the_mode);
 
+void mock_gmap_resolve_match_devices(const char* key, const char* physaddr, gmap_query_t query, bool start);
+
 #endif // __COMMON_FUNCTIONS_H__

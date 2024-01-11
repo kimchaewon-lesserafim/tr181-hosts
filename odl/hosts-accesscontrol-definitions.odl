@@ -9,7 +9,7 @@
          * @version 1.0
          */
         %persistent object AccessControl[] {
-            on action destroy call ac_time_tracker_cleanup;
+            on action destroy call ac_removed;
 
             /**
              * The number of entries in the AccessControl table.
@@ -27,15 +27,32 @@
                 on action validate call check_maximum_length 64;
             }
 
+            %persistent string '${prefix_}Origin' = "User" {
+                userflags %upc;
+                on action validate call check_enum
+                    ["System", "Controller", "User"];
+            }
+
             /**
              * Unique physical identifier of the host. For many layer 2 technologies this is typically a MAC address.
              * 
              * @version 1.0
              */
-            %persistent %unique string PhysAddress {
+            %persistent string PhysAddress {
                 userflags %upc;
-                on action validate call check_maximum_length 64;
+                on action validate call check_overlapping_rules;
             }
+
+            /**
+             * Mask if PhysAddress need to be linked to multiple address
+             *
+             * @version 1.0
+             */
+            %persistent string '${prefix_}PhysAddressMask' = "FF:FF:FF:FF:FF:FF"{
+                userflags %upc;
+                on action validate call check_overlapping_rules;
+            }
+
             /**
              * Any user defined name for the device.
              *
@@ -43,6 +60,7 @@
              */
             %persistent string HostName {
                 on action validate call check_maximum_length 256;
+                userflags %upc;
             }
             /**
              * Enables or disables this AccessControl entry.
@@ -149,13 +167,14 @@
     // Schedule events
     on event "dm:object-changed" call ac_event_ac_changed
         filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&
-                contains("parameters.AccessPolicy", "parameters.Enable", "parameters.PhysAddress")';
+                contains("parameters.AccessPolicy", "parameters.Enable", "parameters.PhysAddress", "parameters.${prefix_}PhysAddressMask")';
 
     on event "dm:instance-added" call ac_event_ac_added
         filter 'path matches "^Hosts\.AccessControl\.$"';
-
-    on event "dm:instance-removed" call ac_event_ac_removed
-        filter 'path matches "^Hosts\.AccessControl\.$"';
+    
+    on event "dm:object-changed" call ac_event_origin_changed
+        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&
+                contains("parameters.${prefix_}Origin")';
 
     on event "dm:object-changed" call ac_event_schedule_changed
         filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.Schedule\.[0-9]+\.$"';

@@ -60,32 +60,86 @@
 #include "dm_hosts_accesscontrol.h"
 #include "hosts_accesscontroller.h"
 #include "hosts_scheduler.h"
+#include "hosts_accesscontroller_info.h"
 
 #include <gmap/gmap.h>
 #include <debug/sahtrace_macros.h>
 
 #define ME "hosts-dm-ac"
 
-amxd_status_t _ac_time_tracker_cleanup(amxd_object_t* const object,
-                                       UNUSED amxd_param_t* const p,
-                                       amxd_action_t reason,
+amxd_status_t _check_overlapping_rules(UNUSED amxd_object_t* const object,
+                                       amxd_param_t* const p,
+                                       UNUSED amxd_action_t reason,
                                        UNUSED const amxc_var_t* const args,
                                        UNUSED amxc_var_t* const retval,
                                        UNUSED void* priv) {
-    amxd_status_t status = amxd_status_ok;
-    time_tracker_t* tr = NULL;
+    amxd_status_t ret = amxd_status_unknown_error;
+    amxd_object_t* hosts_tmpl = NULL;
+    amxc_var_t* prefix = get_prefix_var();
+    const char* mac_addr = NULL;
+    const char* mac_mask = NULL;
+    amxc_string_t phys_mask_name;
 
-    when_null(object, exit);
-    when_false_status(reason == action_object_destroy, exit, status = amxd_status_function_not_implemented);
+    amxc_string_init(&phys_mask_name, 0);
 
-    tr = (time_tracker_t*) object->priv;
-    when_null(tr, exit);
+    when_true_status(reason != action_param_validate, exit, ret = amxd_status_function_not_implemented);
+    when_null_trace(object, exit, ERROR, "Host access object is not given");
+    hosts_tmpl = amxd_object_get_parent(object);
+    when_null_trace(hosts_tmpl, exit, ERROR, "Cannot get all hosts control access object");
 
-    amxp_timer_delete(&tr->timer);
-    free(tr->schedule_id);
-    free(tr);
-    object->priv = NULL;
+    amxc_string_setf(&phys_mask_name, "%sPhysAddressMask", amxc_var_constcast(cstring_t, prefix));
 
+    if(strcmp(amxd_param_get_name(p), "PhysAddress") == 0) {
+        mac_addr = GET_CHAR(args, NULL);
+    } else {
+        mac_addr = GET_CHAR(amxd_object_get_param_value(object, "PhysAddress"), NULL);
+    }
+
+    if(strcmp(amxd_param_get_name(p), amxc_string_get(&phys_mask_name, 0)) == 0) {
+        mac_mask = GET_CHAR(args, NULL);
+    } else {
+        mac_mask = GET_CHAR(amxd_object_get_param_value(object, amxc_string_get(&phys_mask_name, 0)), NULL);
+    }
+
+    // accept empty string for validation, but the user need to change them to have a working access control
+    when_str_empty_status(mac_addr, exit, ret = amxd_status_ok);
+    when_str_empty_status(mac_mask, exit, ret = amxd_status_ok);
+
+    ret = amxd_status_invalid_value;
+    amxd_object_for_each(instance, host_it, hosts_tmpl) {
+        amxd_object_t* host = amxc_container_of(host_it, amxd_object_t, it);
+        if(host != object) {
+            const char* host_mac_addr = GET_CHAR(amxd_object_get_param_value(host, "PhysAddress"), NULL);
+            const char* host_mac_mask = GET_CHAR(amxd_object_get_param_value(host, amxc_string_get(&phys_mask_name, 0)), NULL);
+            when_false_trace(check_overlapping(mac_addr, mac_mask, host_mac_addr, host_mac_mask), exit, WARNING, "Not allowing rule as overlap exist");
+        }
+    }
+    ret = amxd_status_ok;
 exit:
-    return status;
+    amxc_string_clean(&phys_mask_name);
+    return ret;
+}
+
+amxd_status_t _ac_removed(amxd_object_t* const object,
+                          UNUSED amxd_param_t* const p,
+                          amxd_action_t reason,
+                          UNUSED const amxc_var_t* const args,
+                          UNUSED amxc_var_t* const retval,
+                          UNUSED void* priv) {
+    amxd_status_t ret = amxd_status_unknown_error;
+    bool currect_access = amxd_object_get_value(bool, object, "CurrentAccess", NULL);
+    host_ac_info_t* info = NULL;
+
+    when_true_status(reason != action_object_destroy, exit, ret = amxd_status_function_not_implemented);
+    when_null_trace(object, exit, ERROR, "Cannot get host access object.");
+    info = (host_ac_info_t*) object->priv;
+    when_null_trace(info, exit, ERROR, "No private info for access control host given");
+
+    if(!currect_access) {
+        host_ac_info_disable(info);
+    }
+    host_ac_info_clear(info);
+    ret = amxd_status_ok;
+exit:
+    return ret;
 }

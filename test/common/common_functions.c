@@ -75,24 +75,6 @@
 
 static const char* value = "";
 
-static int test_util_equals_ignorecase(LargestIntegralType fun_arg_untyped,
-                                       LargestIntegralType expected_value_untyped) {
-    const char* actual_value = (void*) fun_arg_untyped;
-    const char* expected_value = (void*) expected_value_untyped;
-
-    if((actual_value == NULL) && (expected_value == NULL)) {
-        return 1;
-    }
-
-    if(0 != strcasecmp(actual_value, expected_value)) {
-        printf("%s: expected '%s' but got '%s'\n",
-               __FUNCTION__, expected_value, actual_value);
-        return 0;
-    }
-
-    return 1;
-}
-
 void test_handle_events() {
     printf("Handling events ");
     while(amxp_signal_read() == 0) {
@@ -114,13 +96,14 @@ amxd_status_t _dummy_dmstats_func(UNUSED amxd_object_t* object,
 
 void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "check_schedule", AMXO_FUNC(_check_schedule)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "ac_time_tracker_cleanup", AMXO_FUNC(_ac_time_tracker_cleanup)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "ac_removed", AMXO_FUNC(_ac_removed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "check_overlapping_rules", AMXO_FUNC(_check_overlapping_rules)), 0);
 
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_ac_added", AMXO_FUNC(_ac_event_ac_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_ac_changed", AMXO_FUNC(_ac_event_ac_changed)), 0);
-    assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_ac_removed", AMXO_FUNC(_ac_event_ac_removed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_added", AMXO_FUNC(_ac_event_schedule_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_changed", AMXO_FUNC(_ac_event_schedule_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_origin_changed", AMXO_FUNC(_ac_event_origin_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_removed", AMXO_FUNC(_ac_event_schedule_removed)), 0);
 
     assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_active_changed", AMXO_FUNC(_hosts_active_changed)), 0);
@@ -137,7 +120,7 @@ amxc_var_t* build_check_arg_ac_id(amxd_object_t* ac_obj) {
 
     if(ac_obj != NULL) {
         amxd_object_get_params(ac_obj, check_arg, amxd_dm_access_protected);
-        var = amxc_var_get_key(check_arg, "PhysAddress", AMXC_VAR_FLAG_DEFAULT);
+        var = amxc_var_get_key(check_arg, "Alias", AMXC_VAR_FLAG_DEFAULT);
         amxc_var_take_it(var);
         amxc_var_clean(check_arg);
         amxc_var_set_type(check_arg, AMXC_VAR_ID_HTABLE);
@@ -168,7 +151,7 @@ amxc_var_t* build_check_arg(amxd_object_t* ac_obj, amxd_object_t* ac_sched_obj) 
             amxc_var_set_key(schedule, "ScheduleId", var, AMXC_VAR_FLAG_DEFAULT);
         }
 
-        var = amxc_var_get_key(check_arg, "PhysAddress", AMXC_VAR_FLAG_DEFAULT);
+        var = amxc_var_get_key(check_arg, "Alias", AMXC_VAR_FLAG_DEFAULT);
         amxc_var_take_it(var);
         amxc_var_set_key(check_arg, "AccessControlId", var, AMXC_VAR_FLAG_DEFAULT);
 
@@ -201,12 +184,6 @@ int check_args(const LargestIntegralType value, const LargestIntegralType check_
     return result == 0 ? 1 : 0; // must return 1 (true) when valid.
 }
 
-void mock_gmap_expect_findByMac(const char* the_mac, const char* the_key) {
-    assert_non_null(the_mac);
-    expect_check(__wrap_gmap_devices_findByMac, mac, test_util_equals_ignorecase, the_mac);
-    will_return(__wrap_gmap_devices_findByMac, the_key ? strdup(the_key) : NULL);
-}
-
 void mock_gmap_expect_setTag(const char* the_key,
                              const char* the_tags,
                              const char* the_expression,
@@ -227,3 +204,14 @@ void mock_gmap_expect_clearTag(const char* the_key,
     expect_value(__wrap_gmap_device_clearTag, mode, the_mode);
 }
 
+void mock_gmap_resolve_match_devices(const char* key, const char* physaddr, gmap_query_t query, bool start) {
+    amxc_var_t device;
+
+    amxc_var_init(&device);
+    amxc_var_set_type(&device, AMXC_VAR_ID_HTABLE);
+
+    amxc_var_add_key(cstring_t, &device, "PhysAddress", physaddr);
+    query.fn(&query, key, &device, start ? gmap_query_expression_start_matching : gmap_query_expression_stop_matching);
+
+    amxc_var_clean(&device);
+}

@@ -60,6 +60,7 @@
 #include "dm_hosts_accesscontrol.h"
 #include "hosts_accesscontroller.h"
 #include "hosts_scheduler.h"
+#include "hosts_accesscontroller_info.h"
 
 #include <gmap/gmap.h>
 #include <debug/sahtrace_macros.h>
@@ -74,12 +75,22 @@ void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
     amxd_dm_t* dm = hosts_manager_get_dm();
     amxd_object_t* schedule_obj = amxd_dm_findf(dm, "%s%i.", path, index);
     amxd_object_t* ac_obj = amxd_object_findf(schedule_obj, ".^.^");
-    char* phy_address = amxd_object_get_value(cstring_t, ac_obj, "PhysAddress", NULL);
+    host_ac_info_t* info = NULL;
+
+    when_null_trace(ac_obj, exit, ERROR, "No access controller object given for schedule");
+    when_null_trace(schedule_obj, exit, ERROR, "No schedule object found");
+
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null_trace(info, exit, ERROR, "No private data given for access control");
+    when_null_trace(info->lan_devices_ht, exit, ERROR, "No devices attached to the access control object");
+    // block by default, timer will reverse if needed
+    amxc_var_for_each(entry, info->lan_devices_ht) {
+        when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+    }
 
     hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
-    hosts_accesscontrol_enforce(phy_address, false);
-
-    free(phy_address);
+exit:
+    return;
 }
 
 void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
@@ -87,13 +98,16 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
                                 UNUSED void* const priv) {
     amxd_object_t* schedule_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
     amxd_object_t* ac_obj = amxd_object_findf(schedule_obj, ".^.^");
+    host_ac_info_t* info = NULL;
     time_tracker_t* tr = NULL;
     const char* schedule_id = amxd_object_get_name(schedule_obj, AMXD_OBJECT_NAMED);
 
     when_null(ac_obj, exit);
     when_null(schedule_obj, exit);
 
-    tr = (time_tracker_t*) ac_obj->priv;
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null(info, exit);
+    tr = info->tr;
 
     // When the duration is changed of the current active flex time schedule
     // it will not be seen as a change by the schedule module as the start time is empty
@@ -103,17 +117,14 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
     // easier to just remove the schedule and re-add it.
     if((tr != NULL) && (schedule_id != NULL) && (tr->schedule_id != NULL) &&
        (strcmp(tr->schedule_id, schedule_id) == 0)) {
-        char* phy_address = amxd_object_get_value(cstring_t, ac_obj, "PhysAddress", NULL);
-        (void) phy_address; // when tracing is disabled, this variable isn't used.
-        SAH_TRACEZ_INFO(ME, "Current active flex time schedule changed for '%s'", phy_address);
+        SAH_TRACEZ_INFO(ME, "Current active flex time schedule changed for '%s'", schedule_id);
         amxp_timer_delete(&tr->timer);
         free(tr->schedule_id);
         free(tr);
-        ac_obj->priv = NULL;
+        info->tr = NULL;
 
         hosts_scheduler_remove_ac_schedule(ac_obj, schedule_id);
         hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
-        free(phy_address);
     } else {
         hosts_scheduler_change_ac_schedule(ac_obj, schedule_obj);
     }
@@ -128,14 +139,19 @@ void _ac_event_schedule_removed(UNUSED const cstring_t const event_name,
     amxd_object_t* schedule_obj_templ = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
     amxd_object_t* ac_obj = amxd_object_findf(schedule_obj_templ, ".^");
     const cstring_t schedule_id = GETP_CHAR(event_data, "parameters.Alias");
-    char* phy_address = amxd_object_get_value(cstring_t, ac_obj, "PhysAddress", NULL);
+    host_ac_info_t* info = NULL;
 
     when_null(ac_obj, exit);
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null(info, exit);
+    when_null(info->lan_devices_ht, exit);
+
     hosts_scheduler_remove_ac_schedule(ac_obj, schedule_id);
 
-    hosts_accesscontrol_enforce(phy_address, false);
+    amxc_var_for_each(entry, info->lan_devices_ht) {
+        hosts_accesscontrol_enforce(info->obj, amxc_var_key(entry), GET_CHAR(entry, NULL));
+    }
 
 exit:
-    free(phy_address);
     return;
 }

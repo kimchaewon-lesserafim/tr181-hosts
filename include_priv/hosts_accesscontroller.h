@@ -68,12 +68,20 @@ extern "C"
 {
 #endif
 
-#include <amxd/amxd_dm.h>
+#include <amxc/amxc_macros.h>
+#include <amxc/amxc.h>
+#include <amxp/amxp.h>
 #include <amxd/amxd_object.h>
+#include <amxd/amxd_action.h>
+#include <amxd/amxd_dm.h>
+#include <amxo/amxo.h>
 
-int hosts_accesscontrol_enforce(const cstring_t phy_address, const bool force);
-int hosts_accesscontroller_block_host(const cstring_t phy_address);
-int hosts_accesscontroller_allow_host(const cstring_t phy_address);
+#define str_empty(x) (x == NULL || *x == 0)
+
+
+int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, const char* phys_addr);
+int hosts_accesscontroller_block_host(amxd_object_t* accesscontrol_object, const char* dev_key);
+int hosts_accesscontroller_allow_host(amxd_object_t* accesscontrol_object, const char* dev_key);
 int hosts_accesscontroller_allow_host_in_gmap(const cstring_t phy_address);
 int hosts_accesscontroller_start_interval_wrapper(const char* function_name,
                                                   amxc_var_t* args,
@@ -81,6 +89,19 @@ int hosts_accesscontroller_start_interval_wrapper(const char* function_name,
 int hosts_accesscontroller_end_interval_wrapper(const char* function_name,
                                                 amxc_var_t* args,
                                                 amxc_var_t* ret);
+
+// utils
+PRIVATE
+uint64_t convert_str2mac(const char* mac_str);
+
+PRIVATE
+bool check_overlapping(const char* mac_addr_1,
+                       const char* mac_mask_1,
+                       const char* mac_addr_2,
+                       const char* mac_mask_2);
+
+PRIVATE
+amxc_var_t* get_prefix_var(void);
 
 #ifdef __cplusplus
 }

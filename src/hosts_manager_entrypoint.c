@@ -70,6 +70,10 @@ amxc_var_t* hosts_manager_get_config(void) {
     return &hosts_parser->config;
 }
 
+amxo_parser_t* hosts_manager_get_parser(void) {
+    return hosts_parser;
+}
+
 int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
                         UNUSED amxo_parser_t* parser) {
     int rv = 0;

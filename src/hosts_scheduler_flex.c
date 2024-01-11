@@ -62,6 +62,7 @@
 #include "hosts_manager.h"
 #include "hosts_scheduler.h"
 #include "hosts_accesscontroller.h"
+#include "hosts_accesscontroller_info.h"
 
 #include <amxm/amxm.h>
 
@@ -74,30 +75,18 @@
 
 static void hosts_scheduler_flex_time_expired(UNUSED amxp_timer_t* timer, void* priv) {
     amxd_object_t* ac_obj = (amxd_object_t*) priv;
-    time_tracker_t* tr = (time_tracker_t*) ac_obj->priv;
-    const amxc_var_t* var_phy_addr = amxd_object_get_param_value(ac_obj, "PhysAddress");
-    const char* phy_address = GET_CHAR(var_phy_addr, NULL);
+    host_ac_info_t* info = (host_ac_info_t*) ac_obj->priv;
 
-    SAH_TRACEZ_NOTICE(ME, "Flex time is up - blocking host physaddress '%s'", phy_address);
+    when_null_trace(info, exit, ERROR, "No private data initialised");
 
     // time is up - block device
-    hosts_accesscontroller_block_host(phy_address);
-    tr->remaining_time = 0;
-}
-
-static bool host_is_active(const char* phy_address) {
-    bool active = false;
-    amxd_dm_t* dm = hosts_manager_get_dm();
-    amxd_object_t* host_obj = NULL;
-
-    host_obj = amxd_dm_findf(dm, "Hosts.Host.[PhysAddress=='%s'].", phy_address);
-    when_null(host_obj, exit);
-
-    active = amxd_object_get_value(bool, host_obj, "Active", NULL);
-
+    amxc_var_for_each(entry, info->lan_devices_ht) {
+        SAH_TRACEZ_NOTICE(ME, "Flex time is up - blocking host physaddress '%s'", GET_CHAR(entry, NULL));
+        hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry));
+    }
+    info->tr->remaining_time = 0;
 exit:
-    return active;
-
+    return;
 }
 
 bool hosts_scheduler_is_flex_time(amxd_object_t* ac_sched_obj) {
@@ -110,88 +99,92 @@ bool hosts_scheduler_is_flex_time(amxd_object_t* ac_sched_obj) {
 bool hosts_scheduler_is_flex_active(amxd_object_t* ac_sched_obj) {
     bool retval = false;
     amxd_object_t* ac_obj = amxd_object_findf(ac_sched_obj, ".^.^.");
-
+    host_ac_info_t* info = NULL;
     when_null(ac_obj, exit);
-    retval = (ac_obj->priv != NULL);
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null(info, exit);
+    retval = (info->tr != NULL);
 
 exit:
     return retval;
 }
 
-void hosts_scheduler_flex_time_start_day(const char* phy_address, amxd_object_t* ac_sched_obj) {
+void hosts_scheduler_flex_time_start_day(amxd_object_t* ac_sched_obj) {
     amxd_object_t* ac_obj = amxd_object_findf(ac_sched_obj, ".^.^.");
+    host_ac_info_t* info = NULL;
     time_tracker_t* tr = NULL;
     const char* schedule_id = amxd_object_get_name(ac_sched_obj, AMXD_OBJECT_NAMED);
 
-    when_null(ac_obj, exit);
+    when_null_trace(ac_obj, exit, ERROR, "No access controller object found for schedule object");
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null_trace(info, exit, ERROR, "No access controller private data initialised")
 
     // The day started, allocate the time tracker and set it on the access control object
     tr = (time_tracker_t*) calloc(1, sizeof(time_tracker_t));
-    when_null(tr, exit);
+    when_null_trace(tr, exit, ERROR, "Cannot initialise time tracker");
 
     amxp_timer_new(&tr->timer, hosts_scheduler_flex_time_expired, ac_obj);
     tr->remaining_time = amxd_object_get_value(uint32_t, ac_sched_obj, "Duration", NULL);
     tr->schedule_id = strdup(schedule_id);
-    ac_obj->priv = tr;
+    info->tr = tr;
 
-    SAH_TRACEZ_INFO(ME, "Flex time schedule available for '%s'", phy_address);
     SAH_TRACEZ_INFO(ME, "Day started or schedule just added/changed '%s' - initiate flex timer",
                     schedule_id);
 
-    // A access control schedule without a starttime will allow the device all day
-    // when the device is active a timer is started (using the duration)
-    // when the timer expires the device is blocked for the rest of the day
-    // when the device becomes inactive the timer is paused.
-    if(host_is_active(phy_address)) {
-        SAH_TRACEZ_INFO(ME, "Device '%s' active - start timer", phy_address);
-        amxp_timer_start(tr->timer, tr->remaining_time * 1000);
-    } else {
-        SAH_TRACEZ_INFO(ME, "Device '%s' inactive", phy_address);
-    }
+    // A access control schedule without a starttime will allow the devices all day
+    // when the timer expires the devices is blocked for the rest of the day active or inactive
+    amxp_timer_start(tr->timer, tr->remaining_time * 1000);
 
-    hosts_accesscontroller_allow_host(phy_address);
+    amxc_var_for_each(entry, info->lan_devices_ht) {
+        hosts_accesscontroller_allow_host(ac_obj, amxc_var_key(entry));
+    }
 
 exit:
     return;
 }
 
-void hosts_scheduler_flex_time_stop_day(const char* phy_address, amxd_object_t* ac_sched_obj) {
+void hosts_scheduler_flex_time_stop_day(amxd_object_t* ac_sched_obj) {
     amxd_object_t* ac_obj = amxd_object_findf(ac_sched_obj, ".^.^.");
+    host_ac_info_t* info = NULL;
     time_tracker_t* tr = NULL;
 
-    when_null(ac_obj, exit);
+    when_null_trace(ac_obj, exit, ERROR, "No access controller object found for schedule object");
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null_trace(info, exit, ERROR, "No access controller private data initialised");
 
-    tr = (time_tracker_t*) ac_obj->priv;
-    when_null(tr, exit);
 
-    SAH_TRACEZ_INFO(ME, "Flex time schedule available for '%s' - day ended", phy_address);
+    tr = info->tr;
+    when_null_trace(tr, exit, WARNING, "Stopping a flex timer that did not start or was already stopped");
 
     // The day is over, so remove the time tracker.
     amxp_timer_delete(&tr->timer);
     free(tr->schedule_id);
     free(tr);
-    ac_obj->priv = NULL;
+    info->tr = NULL;
 
     // And default back to blocking the device.
-    hosts_accesscontroller_block_host(phy_address);
+    amxc_var_for_each(entry, info->lan_devices_ht) {
+        const char* phy_address = GET_CHAR(entry, NULL);
+        SAH_TRACEZ_INFO(ME, "Flex time schedule available for '%s' - day ended", phy_address);
+        hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry));
+    }
 
 exit:
     return;
 }
 
-void hosts_scheduler_flex_start_timer(const char* phy_address) {
-    amxd_dm_t* dm = hosts_manager_get_dm();
-    amxd_object_t* ac_obj = NULL;
+void hosts_scheduler_flex_start_timer(amxd_object_t* ac_obj) {
+    host_ac_info_t* info = NULL;
     time_tracker_t* tr = NULL;
 
-    ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress=='%s'].", phy_address);
-    when_null(ac_obj, exit);
+    when_null_trace(ac_obj, exit, ERROR, "Access controller object null to start a flex timer")
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null_trace(info, exit, ERROR, "No access controller private data initialised");
+    tr = info->tr;
+    when_null_trace(tr, exit, ERROR, "No time tracker to start");
 
-    tr = (time_tracker_t*) ac_obj->priv;
-    when_null(tr, exit);
-
-    SAH_TRACEZ_INFO(ME, "Device '%s' is active - start/continue flex timer - time remaining = %d",
-                    phy_address, tr->remaining_time);
+    SAH_TRACEZ_INFO(ME, "Access controller '%s' is active - start/continue flex timer - time remaining = %d",
+                    amxd_object_get_name(ac_obj, AMXD_OBJECT_NAMED), tr->remaining_time);
 
     if(tr->remaining_time > 0) {
         amxp_timer_start(tr->timer, tr->remaining_time * 1000);
@@ -201,23 +194,22 @@ exit:
     return;
 }
 
-void hosts_scheduler_flex_stop_timer(const char* phy_address) {
-    amxd_dm_t* dm = hosts_manager_get_dm();
-    amxd_object_t* ac_obj = NULL;
+void hosts_scheduler_flex_stop_timer(amxd_object_t* ac_obj) {
+    host_ac_info_t* info = NULL;
     time_tracker_t* tr = NULL;
 
-    ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress=='%s'].", phy_address);
-    when_null(ac_obj, exit);
-
-    tr = (time_tracker_t*) ac_obj->priv;
-    when_null(tr, exit);
+    when_null_trace(ac_obj, exit, WARNING, "Access controller object null to stop flex timer");
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null_trace(info, exit, ERROR, "No access controller private data initialised");
+    tr = info->tr;
+    when_null_trace(tr, exit, WARNING, "No time tracker to stop");
 
     if(amxp_timer_get_state(tr->timer) == amxp_timer_running) {
         amxp_timers_calculate();
         tr->remaining_time = (amxp_timer_remaining_time(tr->timer) / 1000);
     }
     SAH_TRACEZ_INFO(ME, "Device '%s' is inactive - stop flex timer - time remaining = %d",
-                    phy_address, tr->remaining_time);
+                    amxd_object_get_name(ac_obj, AMXD_OBJECT_NAMED), tr->remaining_time);
 
     amxp_timer_stop(tr->timer);
 

@@ -106,12 +106,6 @@ int __wrap_amxc_ts_now(amxc_ts_t* tsp) {
     return 0;
 }
 
-char* __wrap_gmap_devices_findByMac(const char* mac) {
-    check_expected(mac);
-    printf("Gmap device to find: %s \n", mac);
-    return (char*) mock();
-}
-
 bool __wrap_gmap_device_clearTag(const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode) {
     check_expected(key);
     check_expected(tags);

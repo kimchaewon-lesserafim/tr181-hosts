@@ -73,9 +73,9 @@
 int main(void) {
     const struct CMUnitTest AccessControltests[] = {
         cmocka_unit_test(hosts_can_add_accesscontrol),
-        cmocka_unit_test(hosts_scheduler_can_block_device),
-        cmocka_unit_test(hosts_scheduler_can_allow_device),
+        cmocka_unit_test(hosts_can_not_add_overlapping_accesscontrol),
         cmocka_unit_test(hosts_can_change_accesscontrol_policy),
+        cmocka_unit_test(hosts_can_change_accesscontrol_origin),
         cmocka_unit_test(hosts_can_change_accesscontrol_physaddress),
         cmocka_unit_test(hosts_can_disable_accesscontrol),
         cmocka_unit_test(hosts_can_enable_accesscontrol),
