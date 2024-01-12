@@ -82,8 +82,12 @@ bool check_overlapping(const char* mac_addr_1,
                        const char* mac_mask_2) {
     uint64_t macaddr_tmp = 0;
     uint64_t macmask_tmp = 0;
+    uint64_t macaddr_tmp_2 = 0;
+    uint64_t macmask_tmp_2 = 0;
     uint64_t range_1 = -1;
+    uint64_t range_1_reverse = -1;
     uint64_t range_2 = -1;
+    uint64_t range_2_reverse = -1;
 
     when_str_empty_trace(mac_addr_1, exit, ERROR, "First MAC address is empty");
     when_str_empty_trace(mac_mask_1, exit, ERROR, "First MAC mask is empty");
@@ -91,14 +95,16 @@ bool check_overlapping(const char* mac_addr_1,
     when_str_empty_trace(mac_mask_2, exit, ERROR, "Second MAC mask is empty");
 
     macaddr_tmp = convert_str2mac(mac_addr_1);
+    macaddr_tmp_2 = convert_str2mac(mac_addr_2);
     macmask_tmp = convert_str2mac(mac_mask_1);
-    range_1 = macaddr_tmp & macmask_tmp;
+    macmask_tmp_2 = convert_str2mac(mac_mask_2);
 
-    macaddr_tmp = convert_str2mac(mac_addr_2);
-    macmask_tmp = convert_str2mac(mac_mask_2);
-    range_2 = macaddr_tmp & macmask_tmp;
+    range_1 = macaddr_tmp & macmask_tmp;
+    range_1_reverse = macaddr_tmp & macmask_tmp_2;
+    range_2 = macaddr_tmp_2 & macmask_tmp;
+    range_2_reverse = macaddr_tmp_2 & macmask_tmp_2;
 exit:
-    return !(range_1 & range_2);
+    return (range_1 == range_2) || (range_1_reverse == range_2_reverse);
 }
 
 amxc_var_t* get_prefix_var(void) {

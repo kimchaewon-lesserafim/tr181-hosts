@@ -197,7 +197,6 @@ void hosts_can_add_accesscontrol(void** state) {
 void hosts_can_not_add_overlapping_accesscontrol(UNUSED void** state) {
     amxc_var_t params;
     amxc_var_t ret;
-    amxc_var_t* check_data = NULL;
     amxd_object_t* ac_obj = NULL;
 
     amxc_var_init(&params);
@@ -210,10 +209,61 @@ void hosts_can_not_add_overlapping_accesscontrol(UNUSED void** state) {
     amxc_var_add_key(bool, &params, "Enable", true);
     amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Allow");
     assert_int_equal(amxb_add(bus_ctx, "Hosts.AccessControl.", 0, NULL, &params, &ret, 5), 10);
+    test_handle_events();
 
     // 1. The object should not be available in the data model
-    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:00'].");
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:50'].");
+    assert_null(ac_obj);
+
+    amxc_var_clean(&params);
+    amxc_var_init(&params);
+    amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
+    // When adding an accesscontrol with policy that overlap, it should fails
+    amxc_var_add_key(cstring_t, &params, "PhysAddress", "11:22:33:44:55:66");
+    amxc_var_add_key(cstring_t, &params, "PhysAddressMask", "FF:FF:FF:FF:FF:FF");
+    amxc_var_add_key(bool, &params, "Enable", true);
+    amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Allow");
+    assert_int_equal(amxb_add(bus_ctx, "Hosts.AccessControl.", 10, NULL, &params, &ret, 5), 0);
+    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('11:22:33:44:55:66','FF:FF:FF:FF:FF:FF')");
+    will_return(__wrap_gmap_query_open_ext, &query);
+    test_handle_events();
+
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:44:55:66'].");
     assert_non_null(ac_obj);
+
+    amxc_var_clean(&params);
+    amxc_var_init(&params);
+    amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, &params, "PhysAddress", "11:22:33:44:55:66");
+    amxc_var_add_key(cstring_t, &params, "PhysAddressMask", "FF:FF:FF:FF:FF:FF");
+    amxc_var_add_key(bool, &params, "Enable", true);
+    amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Allow");
+    assert_int_equal(amxb_add(bus_ctx, "Hosts.AccessControl.", 0, NULL, &params, &ret, 5), 10);
+    test_handle_events();
+
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:44:55:66'].");
+    assert_non_null(ac_obj);
+
+    // an other single device should be able to be added
+    amxc_var_clean(&params);
+    amxc_var_init(&params);
+    amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, &params, "PhysAddress", "11:22:33:66:55:66");
+    amxc_var_add_key(cstring_t, &params, "PhysAddressMask", "FF:FF:FF:FF:FF:FF");
+    amxc_var_add_key(bool, &params, "Enable", true);
+    amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Allow");
+    assert_int_equal(amxb_add(bus_ctx, "Hosts.AccessControl.", 11, NULL, &params, &ret, 5), 0);
+    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('11:22:33:66:55:66','FF:FF:FF:FF:FF:FF')");
+    will_return(__wrap_gmap_query_open_ext, &query);
+    test_handle_events();
+
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:66:55:66'].");
+    assert_non_null(ac_obj);
+
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(amxb_del(bus_ctx, "Hosts.AccessControl.", 10, NULL, &ret, 5), 0);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(amxb_del(bus_ctx, "Hosts.AccessControl.", 11, NULL, &ret, 5), 0);
 
     amxc_var_clean(&params);
     amxc_var_clean(&ret);

@@ -125,8 +125,10 @@ exit:
 static int host_ac_open_gmap_devices_query(host_ac_info_t* info, const char* phys_addr, const char* mask) {
     int ret = 1;
     amxc_string_t regex;
+    amxc_string_t name;
 
     amxc_string_init(&regex, 0);
+    amxc_string_init(&name, 0);
 
     when_null_trace(info, exit, ERROR, "No private information found for host access");
 
@@ -134,6 +136,7 @@ static int host_ac_open_gmap_devices_query(host_ac_info_t* info, const char* phy
     when_str_empty_trace(mask, exit, ERROR, "No mask given");
 
     amxc_string_appendf(&regex, "mac_in_mask('%s','%s')", phys_addr, mask);
+    amxc_string_appendf(&name, "Host_ac-%s", amxd_object_get_name(info->obj, AMXD_OBJECT_NAMED));
 
     SAH_TRACEZ_INFO(ME, "expression : %s", amxc_string_get(&regex, 0));
 
@@ -141,11 +144,12 @@ static int host_ac_open_gmap_devices_query(host_ac_info_t* info, const char* phy
         gmap_query_close(info->lan_devices_query);
         info->lan_devices_query = NULL;
     }
-    info->lan_devices_query = gmap_query_open_ext(amxc_string_get(&regex, 0), "Host_ac", host_ac_query_updated, info);
+    info->lan_devices_query = gmap_query_open_ext(amxc_string_get(&regex, 0), amxc_string_get(&name, 0), host_ac_query_updated, info);
     when_null_trace(info->lan_devices_query, exit, ERROR, "Unable to open gmap query");
     ret = 0;
 exit:
     amxc_string_clean(&regex);
+    amxc_string_clean(&name);
     return ret;
 }
 

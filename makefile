@@ -51,6 +51,7 @@ package: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-accesscontrol-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl
 	$(INSTALL) -D -p -m 0644 odl/hosts-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-definitions.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)
+	rm -f $(PKGDIR)$(BINDIR)/$(COMPONENT)
 	ln -sfr $(PKGDIR)/usr/bin/amxrt $(PKGDIR)$(BINDIR)/$(COMPONENT)
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-scheduler-amxp.so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-amxp.so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so

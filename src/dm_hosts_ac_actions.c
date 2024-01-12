@@ -111,7 +111,7 @@ amxd_status_t _check_overlapping_rules(UNUSED amxd_object_t* const object,
         if(host != object) {
             const char* host_mac_addr = GET_CHAR(amxd_object_get_param_value(host, "PhysAddress"), NULL);
             const char* host_mac_mask = GET_CHAR(amxd_object_get_param_value(host, amxc_string_get(&phys_mask_name, 0)), NULL);
-            when_false_trace(check_overlapping(mac_addr, mac_mask, host_mac_addr, host_mac_mask), exit, WARNING, "Not allowing rule as overlap exist");
+            when_true_trace(check_overlapping(mac_addr, mac_mask, host_mac_addr, host_mac_mask), exit, WARNING, "Not allowing rule as overlap exist");
         }
     }
     ret = amxd_status_ok;
