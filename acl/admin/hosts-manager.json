@@ -5,7 +5,7 @@
         "Obj": "rw-n",
         "InstantiatedObj": "r--n"
     },
-    "Device.Hosts.AccessControl.*.Schedules.": {
+    "Device.Hosts.AccessControl.*.Schedule.": {
         "Order": 3,
         "Param": "rw-n",
         "Obj": "rw-n",
