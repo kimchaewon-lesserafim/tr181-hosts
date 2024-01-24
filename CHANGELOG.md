@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.2 - 2024-01-24(09:31:27 +0000)
+
+### Changes
+
+- - [ACL] Admin cannot delete schedules to Device.Hosts.AccessControl.*.Schedule.
+
 ## Release v0.4.1 - 2024-01-12(13:54:50 +0000)
 
 ### Fixes
