@@ -81,7 +81,7 @@ extern "C"
 
 int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, const char* phys_addr);
 int hosts_accesscontroller_block_host(amxd_object_t* accesscontrol_object, const char* dev_key);
-int hosts_accesscontroller_allow_host(amxd_object_t* accesscontrol_object, const char* dev_key);
+int hosts_accesscontroller_allow_host(amxd_object_t* accesscontrol_object, const char* dev_key, bool destroy);
 int hosts_accesscontroller_allow_host_in_gmap(const cstring_t phy_address);
 int hosts_accesscontroller_start_interval_wrapper(const char* function_name,
                                                   amxc_var_t* args,

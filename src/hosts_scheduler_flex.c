@@ -136,7 +136,7 @@ void hosts_scheduler_flex_time_start_day(amxd_object_t* ac_sched_obj) {
     amxp_timer_start(tr->timer, tr->remaining_time * 1000);
 
     amxc_var_for_each(entry, info->lan_devices_ht) {
-        hosts_accesscontroller_allow_host(ac_obj, amxc_var_key(entry));
+        hosts_accesscontroller_allow_host(ac_obj, amxc_var_key(entry), info->zombie);
     }
 
 exit:

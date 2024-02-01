@@ -106,7 +106,7 @@ static void host_ac_info_clean_all_devices(host_ac_info_t* info) {
             SAH_TRACEZ_ERROR(ME, "No key given for an entry in htable");
             continue;
         }
-        if(hosts_accesscontroller_allow_host(info->obj, dev_key)) {
+        if(hosts_accesscontroller_allow_host(info->obj, dev_key, info->zombie)) {
             SAH_TRACEZ_ERROR(ME, "Unable to allow host for %s", dev_key);
         }
     }
@@ -168,6 +168,7 @@ host_ac_info_t* host_ac_info_create(amxd_object_t* host_ac) {
     amxc_var_new(&(info->lan_devices_ht));
     amxc_var_set_type(info->lan_devices_ht, AMXC_VAR_ID_HTABLE);
     info->lan_devices_query = NULL;
+    info->zombie = false;
 exit:
     return info;
 }

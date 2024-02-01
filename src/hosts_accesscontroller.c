@@ -66,8 +66,6 @@
 
 #define ME "hosts-ac"
 
-
-
 static int hosts_accesscontroller_update_in_gmap(const char* dev_key, bool allow) {
     int rv = -1;
     bool ok = false;
@@ -128,7 +126,7 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
 
     // Allow or block access based on previously determined conditions
     if(allow_access) {
-        rv = hosts_accesscontroller_allow_host(ac_obj, dev_key);
+        rv = hosts_accesscontroller_allow_host(ac_obj, dev_key, false);
         SAH_TRACE_INFO("Allow Host key : %s - %i!", dev_key, rv);
     } else {
         rv = hosts_accesscontroller_block_host(ac_obj, dev_key);
@@ -142,10 +140,11 @@ exit:
     return rv;
 }
 
-int hosts_accesscontroller_allow_host(amxd_object_t* ac_obj, const char* dev_key) {
+int hosts_accesscontroller_allow_host(amxd_object_t* ac_obj, const char* dev_key,
+                                      bool destroy) {
     int rv = -1;
 
-    if(ac_obj != NULL) {
+    if((ac_obj != NULL) && !destroy) {
         SAH_TRACEZ_INFO(ME, "Change CurrentAccess to true");
         rv = amxd_object_set_value(bool, ac_obj, "CurrentAccess", true);
         when_failed_trace(rv, exit, ERROR, "Allow host key '%s' failed: %i!", dev_key, rv);
@@ -196,7 +195,7 @@ int hosts_accesscontroller_start_interval_wrapper(UNUSED const char* function_na
             info = (host_ac_info_t*) ac_obj->priv;
             when_null_trace(info, exit, ERROR, "No private data from controller");
             amxc_var_for_each(entry, info->lan_devices_ht) {
-                retval = hosts_accesscontroller_allow_host(ac_obj, amxc_var_key(entry));
+                retval = hosts_accesscontroller_allow_host(ac_obj, amxc_var_key(entry), info->zombie);
                 when_failed_trace(retval, exit, ERROR, "Cannot allow host %s", amxc_var_key(entry));
             }
         }

@@ -75,6 +75,7 @@ typedef struct host_ac_info {
     gmap_query_t* lan_devices_query;
     amxc_var_t* lan_devices_ht;         // htable of matching hosts -> dev_key:phys_address
     time_tracker_t* tr;                 // timer tracker for the activated scheduler -> should only have one scheduler active at the time to avoid race condition. Plugin doesn't support check of overlapping scheduler
+    bool zombie;                        // the object is in the process to be destroyed
 } host_ac_info_t;
 
 host_ac_info_t* host_ac_info_create(amxd_object_t* host_ac);

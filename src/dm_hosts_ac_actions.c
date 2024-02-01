@@ -134,7 +134,7 @@ amxd_status_t _ac_removed(amxd_object_t* const object,
     when_null_trace(object, exit, ERROR, "Cannot get host access object.");
     info = (host_ac_info_t*) object->priv;
     when_null_trace(info, exit, ERROR, "No private info for access control host given");
-
+    info->zombie = true;
     if(!currect_access) {
         host_ac_info_disable(info);
     }

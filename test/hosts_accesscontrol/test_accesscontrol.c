@@ -464,6 +464,8 @@ void hosts_can_remove_accesscontrol(void** state) {
     check_data = build_check_arg(ac_obj, NULL);
     expect_check(dummy_func, args, check_args, check_data);
 
+    mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
+    mock_gmap_expect_clearTag("the_key_2", "wanblock", NULL, gmap_traverse_this);
     assert_int_equal(amxb_del(bus_ctx, "Hosts.AccessControl.", 1, NULL, &ret, 5), 0);
 
     ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].");
