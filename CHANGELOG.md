@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.3 - 2024-02-01(10:38:32 +0000)
+
+### Fixes
+
+- [Hosts-manager] Removing access control doesn't remove the flag
+
 ## Release v0.4.2 - 2024-01-24(09:31:27 +0000)
 
 ### Changes
