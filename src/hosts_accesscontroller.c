@@ -133,7 +133,7 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
         SAH_TRACE_INFO("Block Host key: %s - %i!", dev_key, rv);
     }
 
-    // this will active or deactive the schedules if needed.
+    // this will activate or deactivate the schedules if needed.
     hosts_scheduler_update_ac_schedule(ac_obj);
 
 exit:

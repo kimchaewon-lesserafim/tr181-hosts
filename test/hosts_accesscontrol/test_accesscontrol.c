@@ -198,6 +198,7 @@ void hosts_can_not_add_overlapping_accesscontrol(UNUSED void** state) {
     amxc_var_t params;
     amxc_var_t ret;
     amxd_object_t* ac_obj = NULL;
+    amxc_var_t* check_data = NULL;
 
     amxc_var_init(&params);
     amxc_var_init(&ret);
@@ -257,11 +258,21 @@ void hosts_can_not_add_overlapping_accesscontrol(UNUSED void** state) {
     will_return(__wrap_gmap_query_open_ext, &query);
     test_handle_events();
 
-    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:66:55:66'].");
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:44:55:66'].");
     assert_non_null(ac_obj);
 
+    expect_string(dummy_func, function_name, "scheduler-reset");
+    check_data = build_check_arg(ac_obj, NULL);
+
+    expect_check(dummy_func, args, check_args, check_data);
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(amxb_del(bus_ctx, "Hosts.AccessControl.", 10, NULL, &ret, 5), 0);
+
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:66:55:66'].");
+    assert_non_null(ac_obj);
+    expect_string(dummy_func, function_name, "scheduler-reset");
+    check_data = build_check_arg(ac_obj, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(amxb_del(bus_ctx, "Hosts.AccessControl.", 11, NULL, &ret, 5), 0);
 
@@ -274,16 +285,24 @@ void hosts_can_change_accesscontrol_policy(void** state) {
     amxc_var_t ret;
     amxc_var_t* check_data = NULL;
     amxd_object_t* ac_obj = NULL;
+    amxc_var_t* var = NULL;
 
     amxc_var_init(&params);
     amxc_var_init(&ret);
     amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
 
     // When changing policy to deny
+    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:00'].");
+    expect_string(dummy_func, function_name, "scheduler-change-schedule");
+    check_data = build_check_arg(ac_obj, NULL);
+    var = amxc_var_get_key(check_data, "AccessPolicy", AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_set_cstring_t(var, "Deny");
+    var = amxc_var_get_key(check_data, "Enable", AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_set_bool(var, false);
+    expect_check(dummy_func, args, check_args, check_data);
+
     amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Deny");
     assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:00'].", &params, &ret, 5), 0);
-
-    ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:00'].");
 
     // The change-event should be handled and
     // the tag "wanblock" should be added to gmap for device 80:E8:2C:*:*:*
@@ -350,21 +369,25 @@ void hosts_can_change_accesscontrol_physaddress(void** state) {
     amxc_var_t params;
     amxc_var_t ret;
     amxc_var_t* check_data = NULL;
+    amxc_var_t* var = NULL;
     amxd_object_t* ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:00'].");
 
     amxc_var_init(&params);
     amxc_var_init(&ret);
     amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
 
+    check_data = build_check_arg(ac_obj, NULL);
+    var = amxc_var_get_key(check_data, "PhysAddress", AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_set_cstring_t(var, "80:E8:2C:2E:00:02");
+    expect_check(dummy_func, args, check_args, check_data);
+    expect_string(dummy_func, function_name, "scheduler-change-schedule");
     // When changing the phys address
     amxc_var_add_key(cstring_t, &params, "PhysAddress", "80:E8:2C:2E:00:02");
     assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:00'].", &params, &ret, 5), 0);
 
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     mock_gmap_expect_clearTag("the_key_2", "wanblock", NULL, gmap_traverse_this);
-    expect_string(dummy_func, function_name, "scheduler-reset");
-    check_data = build_check_arg(ac_obj, NULL);
-    expect_check(dummy_func, args, check_args, check_data);
+
     expect_value(__wrap_gmap_query_close, query, &query);
     expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:02','FF:FF:FF:00:00:00')");
     will_return(__wrap_gmap_query_open_ext, &query);
@@ -391,11 +414,18 @@ void hosts_can_disable_accesscontrol(void** state) {
     amxc_var_t params;
     amxc_var_t ret;
     amxc_var_t* check_data = NULL;
+    amxc_var_t* var = NULL;
     amxd_object_t* ac_obj = amxd_dm_findf(&dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].");
 
     amxc_var_init(&params);
     amxc_var_init(&ret);
     amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
+
+    expect_string(dummy_func, function_name, "scheduler-change-schedule");
+    check_data = build_check_arg(ac_obj, NULL);
+    var = amxc_var_get_key(check_data, "Enable", AMXC_VAR_FLAG_DEFAULT);
+    amxc_var_set_bool(var, false);
+    expect_check(dummy_func, args, check_args, check_data);
 
     amxc_var_add_key(bool, &params, "Enable", false);
     assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].", &params, &ret, 5), 0);
@@ -405,9 +435,6 @@ void hosts_can_disable_accesscontrol(void** state) {
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     mock_gmap_expect_clearTag("the_key_2", "wanblock", NULL, gmap_traverse_this);
 
-    expect_string(dummy_func, function_name, "scheduler-reset");
-    check_data = build_check_arg(ac_obj, NULL);
-    expect_check(dummy_func, args, check_args, check_data);
     test_handle_events();
 
     amxc_var_clean(&params);
@@ -424,16 +451,20 @@ void hosts_can_enable_accesscontrol(void** state) {
     amxc_var_init(&ret);
     amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
 
-    amxc_var_add_key(bool, &params, "Enable", true);
-    assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].", &params, &ret, 5), 0);
-
     expect_string(dummy_func, function_name, "scheduler-change-schedule");
     check_data = build_check_arg(ac_obj, NULL);
     expect_check(dummy_func, args, check_args, check_data);
+    amxc_var_add_key(bool, &params, "Enable", true);
+    assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].", &params, &ret, 5), 0);
+
     expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:02','FF:FF:FF:00:00:00')");
     will_return(__wrap_gmap_query_open_ext, &query);
     test_handle_events();
     //    the schedule module should be updated if needed.
+    expect_string(dummy_func, function_name, "scheduler-change-schedule");
+    check_data = build_check_arg(ac_obj, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
+
     expect_string(dummy_func, function_name, "scheduler-change-schedule");
     check_data = build_check_arg(ac_obj, NULL);
     expect_check(dummy_func, args, check_args, check_data);

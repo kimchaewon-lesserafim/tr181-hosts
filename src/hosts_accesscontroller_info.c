@@ -110,7 +110,6 @@ static void host_ac_info_clean_all_devices(host_ac_info_t* info) {
             SAH_TRACEZ_ERROR(ME, "Unable to allow host for %s", dev_key);
         }
     }
-    hosts_scheduler_remove_all_ac_schedules(info->obj);
 exit:
     return;
 }

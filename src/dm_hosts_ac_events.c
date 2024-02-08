@@ -175,7 +175,7 @@ exit:
 }
 
 void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
-                          UNUSED const amxc_var_t* const event_data,
+                          const amxc_var_t* const event_data,
                           UNUSED void* const priv) {
     amxd_object_t* ac_obj = NULL;
     host_ac_info_t* info = NULL;
@@ -203,6 +203,8 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
     if(amxd_object_get_value(bool, ac_obj, "Enable", NULL)) {
         host_ac_info_enable(info, new_phy_address, new_phy_address_mask);
     }
+
+    hosts_scheduler_update_ac_schedule(ac_obj);
 exit:
     free(new_phy_address);
     free(new_phy_address_mask);
