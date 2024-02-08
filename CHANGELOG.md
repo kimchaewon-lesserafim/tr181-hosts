@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.4 - 2024-02-08(15:41:22 +0000)
+
+### Fixes
+
+- [Hosts-manager] Schedulers don't seem to work properly after an AccessPolicy change
+
 ## Release v0.4.3 - 2024-02-01(10:38:32 +0000)
 
 ### Fixes
