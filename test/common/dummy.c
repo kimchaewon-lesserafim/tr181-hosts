@@ -73,6 +73,7 @@
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_object.h>
 #include <amxd/amxd_function.h>
+#include <amxd/amxd_path.h>
 
 #include <amxo/amxo.h>
 
@@ -118,6 +119,8 @@ static amxd_status_t _getResult(amxd_object_t* object,
     if(strcmp(q->method, "getIntfs") == 0) {
         amxc_var_set_type(ret, AMXC_VAR_ID_LIST);
         amxc_var_add(cstring_t, ret, "ip-lan");
+    } else if(strcmp(q->method, "getFirstParameter") == 0) {
+        amxc_var_set(cstring_t, ret, "Device.IP.Interface.3.");
     }
 
     free(path);
@@ -175,12 +178,69 @@ static amxd_status_t _closeQuery(amxd_object_t* object,
     return amxd_status_ok;
 }
 
+static void resolve_path(const char* const path,
+                         amxc_var_t* list) {
+    amxc_var_t data;
+    amxc_llist_t nm_list;
+
+    amxc_var_init(&data);
+    amxc_llist_init(&nm_list);
+
+    amxd_dm_resolve_pathf(app.dm,
+                          &nm_list,
+                          "NetModel.Intf.['Device.%s' in InterfacePath]",
+                          path);
+
+    amxc_llist_iterate(it, &nm_list) {
+        amxd_object_t* obj = amxd_dm_findf(app.dm, "%s", amxc_string_get(amxc_string_from_llist_it(it), 0));
+        amxc_var_add(cstring_t, list, amxd_object_get_name(obj, AMXD_OBJECT_NAMED));
+    }
+    amxc_llist_clean(&nm_list, amxc_string_list_it_free);
+
+    amxc_var_clean(&data);
+}
+
+static amxd_status_t _resolvePath(UNUSED amxd_object_t* object,
+                                  UNUSED amxd_function_t* func,
+                                  amxc_var_t* args,
+                                  amxc_var_t* ret) {
+    amxd_status_t status = amxd_status_unknown_error;
+    amxc_var_t list;
+    amxd_path_t path;
+    char* first = NULL;
+
+    amxc_var_init(&list);
+    amxc_var_set_type(&list, AMXC_VAR_ID_LIST);
+
+    status = amxd_path_init(&path, GET_CHAR(args, "path"));
+    when_failed(status, exit);
+
+    first = amxd_path_get_first(&path, false);
+    if((first != NULL) && (strcmp("Device.", first) == 0)) {
+        free(first);
+        first = amxd_path_get_first(&path, true);
+    }
+
+    resolve_path(amxd_path_get(&path, AMXD_OBJECT_TERMINATE), &list);
+
+    amxc_var_copy(ret, &list);
+    status = amxd_status_ok;
+
+exit:
+    free(first);
+    amxc_var_clean(&list);
+    amxd_path_clean(&path);
+    return status;
+}
+
 void test_init_dummy_fn_resolvers(amxo_parser_t* parser) {
     // NetModel
     amxo_resolver_ftab_add(parser, "getResult", AMXO_FUNC(_getResult));
     amxo_resolver_ftab_add(parser, "openQuery", AMXO_FUNC(_openQuery));
     amxo_resolver_ftab_add(parser, "closeQuery", AMXO_FUNC(_closeQuery));
+    amxo_resolver_ftab_add(parser, "resolvePath", AMXO_FUNC(_resolvePath));
 }
+
 int _dummy_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser) {
 
     switch(reason) {

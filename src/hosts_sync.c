@@ -66,12 +66,13 @@
 #define ME "hosts-sync"
 
 typedef struct hosts_sync_info {
-    amxc_string_t* path;
-    int host_index;
-    amxs_sync_ctx_t* ctx;
-    amxc_llist_it_t it;
+    char* device_path;           // Named path to the Devices.Device. instance
+    char* host_path;             // Index path to the Hosts.Host instance
+    int host_index;              // Index of the Hosts.Host. instance
+    amxs_sync_ctx_t* ctx;        // Synchronization context
+    netmodel_query_t* query;     // NetModel query to find the layer 3 interface
+    amxc_llist_it_t it;          // Linked list iterator
 } hosts_sync_info_t;
-
 
 typedef struct _hosts_gmap_handles {
     amxd_dm_t* hosts_dm;            /** the gmap_eth_dev data model object */
@@ -87,14 +88,16 @@ static amxp_timer_t* retry_timer = NULL;
 /**
  *  Get the corresponding sync information entry for the object
  */
-static hosts_sync_info_t* hosts_get_sync_info(const cstring_t path) {
+static hosts_sync_info_t* hosts_get_sync_info(const cstring_t path, bool host) {
     hosts_sync_info_t* retv = NULL;
     hosts_sync_info_t* current = NULL;
 
     amxc_llist_for_each(it, &sync_info) {
         current = amxc_container_of(it, hosts_sync_info_t, it);
-        if(strncmp(amxc_string_get(current->path, 0), path, strlen(path)) == 0) {
+        const char* current_path = host ? current->host_path : current->device_path;
+        if(strcmp(current_path, path) == 0) {
             retv = current;
+            break;
         }
     }
     return retv;
@@ -152,47 +155,13 @@ static void delete_item(amxc_llist_it_t* it) {
     if(info != NULL) {
         amxs_sync_ctx_stop_sync(info->ctx);
         amxs_sync_ctx_delete(&info->ctx);
-        amxc_string_delete(&info->path);
+        netmodel_closeQuery(info->query);
         hosts_delete_object(info->host_index);
+        free(info->device_path);
+        free(info->host_path);
         free(info);
         SAH_TRACEZ_INFO(ME, "Removed a Host");
     }
-}
-
-static int transaction_layer3(const cstring_t layer3, const cstring_t host) {
-    amxc_string_t path;
-    amxd_trans_t trans;
-    amxc_var_t Interface;
-    const cstring_t InterfacePath = NULL;
-    int rv = 0;
-
-    amxc_string_init(&path, 0);
-    amxc_var_init(&Interface);
-    amxd_trans_init(&trans);
-
-    when_null_trace(layer3, exit, ERROR, "layer3 is not allowed to be NULL");
-    when_str_empty_trace(host, exit, ERROR, "host is not allowed to be empty or NULL");
-
-    amxc_string_setf(&path, "NetModel.Intf.[Alias==\"%s\"].InterfacePath", layer3);
-    amxb_get(netmodel_get_amxb_bus(), amxc_string_get(&path, 0), 0, &Interface, 1);
-
-    InterfacePath = GETP_CHAR(&Interface, "0.0.InterfacePath");
-    if(InterfacePath == NULL) {
-        InterfacePath = "";
-    }
-
-    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_select_pathf(&trans, "%s", host);
-    amxd_trans_set_value(cstring_t, &trans, "Layer3Interface", InterfacePath);
-
-    rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
-    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
-
-exit:
-    amxc_string_clean(&path);
-    amxc_var_clean(&Interface);
-    amxd_trans_clean(&trans);
-    return rv;
 }
 
 static amxs_status_t sync_param_action_cb (UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
@@ -247,85 +216,99 @@ exit:
     return status;
 }
 
-static void query_cb(UNUSED const char* sig_name,
-                     const amxc_var_t* data,
-                     void* priv) {
-    cstring_t host = (cstring_t) priv;
-    const cstring_t layer3 = GETP_CHAR(data, "0");
+static const char* convert_path_to_interface_type(const char* path) {
+    const char* ret = "Other";
+    amxc_string_t str;
+    amxc_llist_t list;
+    const char* type = NULL;
 
-    if((NULL != layer3)) {
-        transaction_layer3(layer3, host);
+    amxc_string_init(&str, 0);
+    amxc_llist_init(&list);
+
+    when_str_empty_trace(path, exit, ERROR, "Path is empty");
+
+    amxc_string_set(&str, path);
+    amxc_string_split_to_llist(&str, &list, '.');
+    type = amxc_string_get_text_from_llist(&list, 1);
+    when_str_empty_trace(type, exit, ERROR, "Invalid type string found");
+
+    if(strcmp(type, "Ethernet") == 0) {
+        ret = "Ethernet";
+    } else if(strcmp(type, "WiFi") == 0) {
+        ret = "Wi-Fi";
+    } else if(strcmp(type, "MoCA") == 0) {
+        ret = "MoCA";
     }
-}
-
-static void open_query(const cstring_t name, const cstring_t host) {
-    netmodel_query_t* nm_query = NULL;
-    amxc_string_t intf_path;
-    amxc_string_init(&intf_path, 0);
-
-    when_str_empty_trace(host, exit, ERROR, "host is not allowed to be empty or NULL");
-    when_str_empty_trace(name, exit, ERROR, "name is not allowed to be empty or NULL");
-
-    amxc_string_setf(&intf_path, "NetModel.Intf.%s.", name);
-    nm_query = netmodel_openQuery_getIntfs(amxc_string_get(&intf_path, 0), "host", "ip", netmodel_traverse_up, query_cb, (void*) host);
-    when_null_trace(nm_query, exit, ERROR, "netmodel_openQuery_getIntfs for %s unsuccessful", name);
-
-    netmodel_closeQuery(nm_query);
 
 exit:
-    amxc_string_clean(&intf_path);
+    amxc_string_clean(&str);
+    amxc_llist_clean(&list, amxc_string_list_it_free);
+    return ret;
 }
 
-static amxs_status_t sync_param_action_cb_layer1 (UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
+static void layer3_cb(UNUSED const char* sig_name, const amxc_var_t* data, void* priv) {
+    const char* layer3 = GET_CHAR(data, NULL);
     amxd_trans_t trans;
-    amxs_status_t status = amxs_status_unknown_error;
-    amxc_var_t* params = NULL;
-    amxc_var_t Interface;
-    amxc_string_t path;
-    amxc_string_t InterfacePath;
-    amxc_llist_t words;
-    const cstring_t IntfAlias = NULL;
-    const cstring_t type = NULL;
-    int rv = 0;
-
-    params = amxc_var_get_first(GET_ARG(data, "parameters"));
-    when_null(params, exit);
-
-    IntfAlias = amxc_var_constcast(cstring_t, params);
-
-    amxc_string_init(&path, 0);
-    amxc_string_init(&InterfacePath, 0);
-    amxc_var_init(&Interface);
-    amxc_llist_init(&words);
-
-    amxc_string_setf(&path, "NetModel.Intf.[Alias==\"%s\"].InterfacePath", IntfAlias);
-    amxb_get(netmodel_get_amxb_bus(), amxc_string_get(&path, 0), 0, &Interface, 1);
-
-    amxc_string_set(&InterfacePath, GETP_CHAR(&Interface, "0.0.InterfacePath"));
-    amxc_string_split_to_llist(&InterfacePath, &words, '.');
-    type = amxc_string_get_text_from_llist(&words, 1);
+    hosts_sync_info_t* info = (hosts_sync_info_t*) priv;
+    int ret = 0;
 
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_select_pathf(&trans, "%s", GET_CHAR(data, "path"));
-    amxd_trans_set_value(cstring_t, &trans, amxc_var_key(params), amxc_string_get(&InterfacePath, 0));
 
-    if(NULL != type) {
-        amxd_trans_set_value(cstring_t, &trans, "InterfaceType", type);
-        open_query(IntfAlias, GET_CHAR(data, "path"));
-    } else {
-        transaction_layer3("", GET_CHAR(data, "path"));
+    when_null_trace(info, exit, ERROR, "Info pointer is NULL");
+    when_null(layer3, exit);
+
+    amxd_trans_select_pathf(&trans, "%s", info->host_path);
+    amxd_trans_set_value(cstring_t, &trans, "Layer3Interface", layer3);
+
+    ret = amxd_trans_apply(&trans, hosts_manager_get_dm());
+    when_failed_trace(ret, exit, ERROR, "Failed to apply transaction: %d", ret);
+
+exit:
+    amxd_trans_clean(&trans);
+    return;
+}
+
+static amxs_status_t sync_param_action_cb_layer1(UNUSED const amxs_sync_entry_t* entry,
+                                                 UNUSED amxs_sync_direction_t direction,
+                                                 amxc_var_t* data,
+                                                 UNUSED void* priv) {
+    amxs_status_t status = amxs_status_unknown_error;
+    amxd_trans_t trans;
+    int ret = -1;
+    const char* type = NULL;
+    const char* layer1 = GETP_CHAR(data, "parameters.Layer1Interface");
+    const char* path = GET_CHAR(data, "path");
+    hosts_sync_info_t* info = NULL;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    when_null_trace(layer1, exit, ERROR, "Layer1Interface information is missing");
+    when_str_empty_trace(path, exit, ERROR, "Path information is missing");
+
+    type = convert_path_to_interface_type(layer1);
+
+    info = hosts_get_sync_info(path, true);
+    when_null_trace(info, exit, ERROR, "Failed to get sync info for path %s", path);
+    if(info->query != NULL) {
+        netmodel_closeQuery(info->query);
+        info->query = NULL;
     }
+    info->query = netmodel_openQuery_getFirstParameter(layer1, "hosts", "InterfacePath", "ip",
+                                                       netmodel_traverse_up, layer3_cb, info);
+    when_null_trace(info->query, exit, ERROR, "Failed to open netmodel query to get layer 3 interface");
 
-    rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
-    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+    amxd_trans_select_pathf(&trans, "%s", path);
+    amxd_trans_set_value(cstring_t, &trans, "Layer1Interface", layer1);
+    amxd_trans_set_value(cstring_t, &trans, "InterfaceType", type);
+
+    ret = amxd_trans_apply(&trans, hosts_manager_get_dm());
+    when_failed_trace(ret, exit, ERROR, "Failed to apply transaction: %d", ret);
+
     status = amxs_status_ok;
 
 exit:
-    amxc_string_clean(&path);
-    amxc_string_clean(&InterfacePath);
-    amxc_llist_clean(&words, amxc_string_list_it_free);
-    amxc_var_clean(&Interface);
     amxd_trans_clean(&trans);
     return status;
 }
@@ -424,7 +407,7 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxs_sync_ctx_add_new_param(ctx, "IPAddress", "IPAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
 
     amxs_sync_ctx_add_new_param(ctx, "Active", "Active", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_active, NULL);
-    amxs_sync_ctx_add_new_param(ctx, "InterfaceName", "Layer1Interface", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_layer1, NULL);
+    amxs_sync_ctx_add_new_param(ctx, "Layer1Interface", "Layer1Interface", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb_layer1, NULL);
 
     amxs_sync_ctx_add_new_param(ctx, "DHCPv4Client", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
     amxs_sync_ctx_add_new_param(ctx, "DHCPv6Client", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
@@ -435,6 +418,10 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
 
     amxs_sync_object_new_copy(&obj, "IPv6Address.", "IPv6Address.", AMXS_SYNC_DEFAULT);
     amxs_sync_object_add_new_copy_param(obj, "Address", "IPAddress", AMXS_SYNC_DEFAULT);
+    amxs_sync_ctx_add_object(ctx, obj);
+
+    amxs_sync_object_new_copy(&obj, "SSWSta.", ".", AMXS_SYNC_DEFAULT);
+    amxs_sync_object_add_new_param(obj, "AssociatedDevice", "AssociatedDevice", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
     amxs_sync_ctx_add_object(ctx, obj);
 }
 
@@ -530,54 +517,59 @@ int hosts_setup_object_sync(const cstring_t path) {
     int index = 0;
     amxc_string_t indexpath;
     amxc_string_t hostindexpath;
+    amxc_string_t aliaspath;
     amxs_sync_ctx_t* ctx = NULL;
-    amxc_string_t* aliaspath = NULL;
     hosts_sync_info_t* info = NULL;
 
     amxc_string_init(&indexpath, 0);
     amxc_string_init(&hostindexpath, 0);
+    amxc_string_init(&aliaspath, 0);
 
     info = (hosts_sync_info_t*) calloc(1, sizeof(hosts_sync_info_t));
     when_null_trace(info, exit, ERROR, "Calloc hosts_sync_info_t failed");
 
-    amxc_string_new(&aliaspath, 0);
-    when_null_trace(aliaspath, clean, ERROR, "Problem creating String");
-
-    amxc_string_setf(aliaspath, "%s", path);
-    index = hosts_get_device_index(aliaspath);
+    amxc_string_setf(&aliaspath, "%s", path);
+    index = hosts_get_device_index(&aliaspath);
     when_false_trace((index != 0), clean, ERROR, "Problem hosts_get_device_index - Index: %i", index);
-    host_index = hosts_create_object(aliaspath);
+    host_index = hosts_create_object(&aliaspath);
     when_false_trace((host_index != 0), clean, ERROR, "Problem hosts_create_object - Host Index: %i", host_index);
 
     amxc_string_setf(&indexpath, "Devices.Device.%i.", index);
     amxc_string_setf(&hostindexpath, "Hosts.Host.%i.", host_index);
 
-    amxs_sync_ctx_new(&ctx, amxc_string_get(&indexpath, 0), amxc_string_get(&hostindexpath, 0), AMXS_SYNC_ONLY_A_TO_B);
+    info->device_path = amxc_string_take_buffer(&aliaspath);
+    info->host_path = amxc_string_take_buffer(&hostindexpath);
+    info->host_index = host_index;
+    rv = amxc_llist_append(&sync_info, &info->it);
+    when_failed_trace(rv, clean, ERROR, "Problem amxc_llist_append - %i", rv);
+
+    amxs_sync_ctx_new(&ctx, amxc_string_get(&indexpath, 0), info->host_path, AMXS_SYNC_ONLY_A_TO_B);
     when_null_trace(ctx, clean, ERROR, "Problem creating Sync");
     hosts_set_sync_parameters(ctx);
     rv = amxs_sync_ctx_start_sync(ctx);
     when_failed_trace(rv, clean, ERROR, "Problem starting Hosts sync");
-
-    info->path = aliaspath;
     info->ctx = ctx;
-    info->host_index = host_index;
-    rv = amxc_llist_append(&sync_info, &info->it);
-    when_failed_trace(rv, clean, ERROR, "Problem amxc_llist_append - %i", rv);
+
     SAH_TRACEZ_INFO(ME, "Found new Host");
     goto exit;
 
 clean:
+    if(info != NULL) {
+        free(info->device_path);
+        free(info->host_path);
+        amxc_llist_it_take(&info->it);
+    }
     free(info);
     amxs_sync_ctx_delete(&ctx);
-    amxc_string_delete(&aliaspath);
 exit:
     amxc_string_clean(&indexpath);
     amxc_string_clean(&hostindexpath);
+    amxc_string_clean(&aliaspath);
     return rv;
 }
 
 int hosts_destroy_object_sync(const cstring_t path) {
-    hosts_sync_info_t* info = hosts_get_sync_info(path);
+    hosts_sync_info_t* info = hosts_get_sync_info(path, false);
     if(info != NULL) {
         amxc_llist_it_clean(&info->it, delete_item);
         return 0;

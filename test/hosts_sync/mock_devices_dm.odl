@@ -11,11 +11,15 @@ object Devices {
         string Name="HostName_test";
         string IPAddress="255.255.255.255";
         int32 Index;
+        string Layer1Interface = "";
         object IPv4Address[] {
             string Address="255.255.255.255";
         }
         object IPv6Address[] {
             string Address="ff::ff";
+        }
+        object SSWSta {
+            string AssociatedDevice = "";
         }
     }
 }
@@ -33,6 +37,15 @@ object Devices {
             parameter Active=true;
             parameter Index=3;
             parameter InterfaceName="";
+        }
+        instance add(4, 'ID-c434b692-66e3-42a8-8c03-5e99a7089d14', 'Alias' = "ID-c434b692-66e3-42a8-8c03-5e99a7089d14") {
+            parameter Key = "ID-c434b692-66e3-42a8-8c03-5e99a7089d14";
+            parameter Active = true;
+            parameter Index = 4;
+            parameter Layer1Interface = "Device.WiFi.SSID.1.";
+            object SSWSta {
+                parameter AssociatedDevice = "Device.WiFi.AccessPoint.1.AssociatedDevice.1.";
+            }
         }
     }
 }

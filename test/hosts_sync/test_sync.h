@@ -78,6 +78,7 @@ void hosts_sync_init_success(void** state);
 void hosts_sync_init_failure(void** state);
 void hosts_sync_add_remove_success(void** state);
 void hosts_sync_add_remove_failure(void** state);
+void hosts_sync_wifi_device(void** state);
 
 #ifdef __cplusplus
 }

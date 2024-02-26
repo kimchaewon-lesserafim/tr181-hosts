@@ -70,12 +70,6 @@
 #include "../common/common_functions.h"
 #include "test_sync.h"
 
-
-static gmap_query_t query = {0};
-
-
-
-
 #define DEVICE_TEST_ODL "mock_devices_dm.odl"
 #define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
@@ -83,7 +77,7 @@ static gmap_query_t query = {0};
 static amxd_dm_t dm;
 static amxo_parser_t parser;
 static amxb_bus_ctx_t* bus_ctx = NULL;
-
+static gmap_query_t query = {0};
 
 int test_setup(UNUSED void** state) {
     amxd_object_t* root_obj = NULL;
@@ -105,7 +99,6 @@ int test_setup(UNUSED void** state) {
 
     assert_int_equal(amxo_parser_parse_file(&parser, DEVICE_TEST_ODL, root_obj), 0);
     assert_int_equal(amxo_parser_parse_file(&parser, NETMODEL_TEST_ODL, root_obj), 0);
-
     assert_int_equal(amxo_parser_parse_file(&parser, HOSTS_DEFINITION_ODL, root_obj), 0);
 
     // Create dummy/fake bus connections
@@ -221,4 +214,30 @@ void hosts_sync_add_remove_failure(void** state) {
 
     assert_int_equal(hosts_sync_cleanup(), 0);
 
+}
+void hosts_sync_wifi_device(void** state) {
+    assert_ptr_not_equal(bus_ctx, NULL);
+    will_return(__wrap_amxb_be_who_has, bus_ctx);
+    gmap_query_t query = {0};
+    amxc_var_t* device = NULL;
+    amxd_object_t* host = NULL;
+
+    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(_hosts_manager_main(0, &dm, &parser), 0);
+
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", NULL, gmap_query_expression_start_matching);
+
+    // Verify parameters in Host object
+    host = amxd_dm_findf(&dm, "Hosts.Host.1.");
+    assert_non_null(host);
+
+    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer1Interface"), NULL), "Device.WiFi.SSID.1.");
+    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer3Interface"), NULL), "Device.IP.Interface.3.");
+    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL), "Device.WiFi.AccessPoint.1.AssociatedDevice.1.");
+
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", NULL, gmap_query_expression_stop_matching);
+
+    assert_int_equal(_hosts_manager_main(1, &dm, &parser), 0);
 }

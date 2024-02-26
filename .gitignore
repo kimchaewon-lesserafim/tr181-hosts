@@ -7,4 +7,7 @@
 **/*.o
 **/*.so
 openwrt/
-~                 
+~
+tags
+*.swp
+*.out
