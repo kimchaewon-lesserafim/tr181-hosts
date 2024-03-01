@@ -200,6 +200,13 @@
              * @version 1.0
              */
             object WANStats;
+
+            /**
+             * When true the Host instance will be protected against the cleanup operation.
+             *
+             * @version 1.0
+             */
+            %persistent bool '${prefix_}Protected' = false;
         }
     }
 }
@@ -209,6 +216,10 @@
     on event "dm:object-changed" call hosts_active_changed
         filter 'path matches "^Hosts\.Host\.[0-9]+\.$" &&
                 contains("parameters.Active")';
+
+    on event "dm:object-changed" call hosts_protected_changed
+        filter 'path matches "^Hosts\.Host\.[0-9]+\.$" &&
+                contains("parameters.${prefix_}Protected")';
 
     on event "dm:instance-added" call hosts_added
         filter 'path matches "^Hosts\.AccessControl\.$"';

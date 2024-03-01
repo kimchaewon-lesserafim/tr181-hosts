@@ -32,6 +32,28 @@
         %persistent %protected string SchedulerController = "mod-scheduler-amxp" {
             on action validate call check_is_empty_or_in "Hosts.SupportedSchedulerControllers";
         }
+
+        object '${prefix_}HostConfig' {
+            /**
+             * Determines the max number of Hosts that may exist. This value is
+             * mapped to the gmap-server MaxLanDevices parameter.
+             *
+             * @version 1.0
+             */
+            uint32 MaxDevices;
+
+            /**
+             * Cleanup function. Removes all inactive (and unprotected) devices
+             * and hosts by calling gmap server's removeInactiveDevices().
+             */
+            bool RemoveInactiveDevices(uint32 minimumInactiveInterval = 0, %out uint32 nrOfRemovedDevices);
+        }
+    }
+}
+
+%populate {
+    synchronize 'Devices.Config.global.' <-> 'Hosts.${prefix_}HostConfig.' {
+        parameter 'MaxLanDevices' <-> 'MaxDevices';
     }
 }
 

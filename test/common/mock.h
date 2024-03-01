@@ -119,6 +119,7 @@ int __wrap_amxc_ts_now(amxc_ts_t* tsp);
 
 bool __wrap_gmap_device_clearTag(const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode);
 bool __wrap_gmap_device_setTag(const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode);
+char* __wrap_gmap_devices_findByMac(const char* mac);
 
 #ifdef __cplusplus
 }

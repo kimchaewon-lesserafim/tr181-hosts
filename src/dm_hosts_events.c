@@ -62,6 +62,7 @@
 #include "hosts_scheduler.h"
 
 #include <gmap/gmap.h>
+#include "gmap/gmap_devices.h"
 #include <debug/sahtrace_macros.h>
 
 #define ME "hosts-dm-ac"
@@ -112,6 +113,17 @@ exit:
     return ac_obj;
 }
 
+static cstring_t find_gmapkey_from_host(amxd_object_t* host_obj) {
+    const amxc_var_t* tmp = amxd_object_get_param_value(host_obj, "PhysAddress");
+    const cstring_t hostmac = amxc_var_constcast(cstring_t, tmp);
+    cstring_t key = NULL;
+    when_null_trace(hostmac, exit, ERROR, "Couldn't parse PhysAddress");
+    key = gmap_devices_findByMac(hostmac);
+
+exit:
+    return key;
+}
+
 void _hosts_active_changed(UNUSED const cstring_t const event_name,
                            const amxc_var_t* const event_data,
                            UNUSED void* const priv) {
@@ -123,7 +135,8 @@ void _hosts_active_changed(UNUSED const cstring_t const event_name,
     when_null_trace(host_obj, exit, ERROR, "No Host object found");
 
     ac_obj = find_ac_by_host(host_obj);
-    when_null_trace(ac_obj, exit, INFO, "No access controller bound to the host %s", amxd_object_get_name(host_obj, AMXD_OBJECT_NAMED))
+    when_null_trace(ac_obj, exit, INFO, "No access controller bound to the host %s",
+                    amxd_object_get_name(host_obj, AMXD_OBJECT_NAMED))
 
     if(active) {
         hosts_scheduler_flex_start_timer(ac_obj);
@@ -132,6 +145,36 @@ void _hosts_active_changed(UNUSED const cstring_t const event_name,
     }
 
 exit:
+    return;
+}
+
+void _hosts_protected_changed(UNUSED const cstring_t const event_name,
+                              const amxc_var_t* const event_data,
+                              UNUSED void* const priv) {
+    amxd_object_t* host_obj = NULL;
+    amxc_string_t param;
+    bool protected;
+    cstring_t dev_key = NULL;
+    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "prefix_"), NULL);
+
+    amxc_string_init(&param, 0);
+    amxc_string_setf(&param, "parameters.%sProtected.to", prefix);
+
+    protected = GETP_BOOL(event_data, amxc_string_get(&param, 0));
+    host_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
+    when_null_trace(host_obj, exit, ERROR, "No Host object found");
+    dev_key = find_gmapkey_from_host(host_obj);
+    when_null_trace(dev_key, exit, ERROR, "No gmap device key found");
+
+    if(protected) {
+        gmap_device_setTag(dev_key, "protected", NULL, gmap_traverse_this);
+    } else {
+        gmap_device_clearTag(dev_key, "protected", NULL, gmap_traverse_this);
+    }
+    free(dev_key);
+exit:
+    amxc_string_clean(&param);
+
     return;
 }
 

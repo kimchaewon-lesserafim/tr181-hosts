@@ -107,8 +107,10 @@ void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_removed", AMXO_FUNC(_ac_event_schedule_removed)), 0);
 
     assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_active_changed", AMXO_FUNC(_hosts_active_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_protected_changed", AMXO_FUNC(_hosts_protected_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_added", AMXO_FUNC(_hosts_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_removed", AMXO_FUNC(_hosts_removed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "RemoveInactiveDevices", AMXO_FUNC(_RemoveInactiveDevices)), 0);
 }
 
 amxc_var_t* build_check_arg_ac_id(amxd_object_t* ac_obj) {

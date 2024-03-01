@@ -164,7 +164,7 @@ static void delete_item(amxc_llist_it_t* it) {
     }
 }
 
-static amxs_status_t sync_param_action_cb (UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
+static amxs_status_t sync_param_action_cb(UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
     amxd_trans_t trans;
     amxs_status_t status = amxs_status_unknown_error;
     int rv = 0;
@@ -185,6 +185,60 @@ static amxs_status_t sync_param_action_cb (UNUSED const amxs_sync_entry_t* entry
     status = amxs_status_ok;
 exit:
     amxd_trans_clean(&trans);
+    return status;
+}
+
+static bool check_tag(const cstring_t tag_list, const cstring_t tag) {
+    amxc_var_t ssv_tags;
+    bool ret = false;
+
+    amxc_var_init(&ssv_tags);
+    amxc_var_set(ssv_string_t, &ssv_tags, tag_list);
+    amxc_var_cast(&ssv_tags, AMXC_VAR_ID_LIST);
+
+    amxc_var_for_each(it, &ssv_tags) {
+        if(!strcmp(GET_CHAR(it, NULL), tag)) {
+            ret = true;
+            break;
+        }
+    }
+    amxc_var_clean(&ssv_tags);
+
+    return ret;
+}
+
+static amxs_status_t sync_param_action_cb_protected(UNUSED const amxs_sync_entry_t* entry,
+                                                    UNUSED amxs_sync_direction_t direction,
+                                                    amxc_var_t* data, UNUSED void* priv) {
+    amxs_status_t status = amxs_status_unknown_error;
+    amxd_trans_t trans;
+    amxc_var_t res;
+    amxc_string_t protected;
+    int rv;
+    const cstring_t hostpath = GET_CHAR(data, "path");
+    amxc_var_t* params = amxc_var_get_first(GET_ARG(data, "parameters"));
+    const cstring_t tmp = GET_CHAR(params, NULL);
+    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "prefix_"), NULL);
+
+    amxc_string_init(&protected, 0);
+    amxc_string_setf(&protected, "%sProtected", prefix);
+
+    amxc_var_init(&res);
+    amxc_var_set(bool, &res, check_tag(tmp, "protected"));
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_pathf(&trans, "%s", hostpath);
+    amxd_trans_set_param(&trans, amxc_string_get(&protected, 0), &res);
+
+    rv = amxd_trans_apply(&trans, hosts_manager_get_dm());
+    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+    status = amxs_status_ok;
+exit:
+    amxc_var_clean(&res);
+    amxd_trans_clean(&trans);
+    amxc_string_clean(&protected);
+
     return status;
 }
 
@@ -374,7 +428,6 @@ static amxs_status_t sync_param_trans_cb(const amxs_sync_entry_t* entry,
                                          const amxc_var_t* input,
                                          amxc_var_t* output,
                                          UNUSED void* priv) {
-
     amxs_status_t status = amxs_sync_param_copy_trans_cb(entry, direction, input, output, priv);
     const char* path = GET_CHAR(input, "path");
     amxc_var_add_key(cstring_t, output, "opposite_path", path);
@@ -399,8 +452,12 @@ exit:
 }
 
 static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
-
+    amxc_string_t protected;
     amxs_sync_object_t* obj = NULL;
+    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "prefix_"), NULL);
+
+    amxc_string_init(&protected, 0);
+    amxc_string_setf(&protected, "%sProtected", prefix);
 
     amxs_sync_ctx_add_new_param(ctx, "PhysAddress", "PhysAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
     amxs_sync_ctx_add_new_param(ctx, "Name", "HostName", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
@@ -411,6 +468,9 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
 
     amxs_sync_ctx_add_new_param(ctx, "DHCPv4Client", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
     amxs_sync_ctx_add_new_param(ctx, "DHCPv6Client", "DHCPClient", AMXS_SYNC_DEFAULT, sync_param_trans_cb, sync_param_action_cb_dhcpclient, NULL);
+
+    amxs_sync_ctx_add_new_param(ctx, "Tags", amxc_string_get(&protected, 0), AMXS_SYNC_DEFAULT,
+                                amxs_sync_param_copy_trans_cb, sync_param_action_cb_protected, NULL);
 
     amxs_sync_object_new_copy(&obj, "IPv4Address.", "IPv4Address.", AMXS_SYNC_DEFAULT);
     amxs_sync_object_add_new_copy_param(obj, "Address", "IPAddress", AMXS_SYNC_DEFAULT);
@@ -423,6 +483,8 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxs_sync_object_new_copy(&obj, "SSWSta.", ".", AMXS_SYNC_DEFAULT);
     amxs_sync_object_add_new_param(obj, "AssociatedDevice", "AssociatedDevice", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
     amxs_sync_ctx_add_object(ctx, obj);
+
+    amxc_string_clean(&protected);
 }
 
 /*                      *** TEMPORARY WORKAROUND ***

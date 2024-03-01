@@ -31,7 +31,8 @@ MOCK_WRAP = gmap_query_open_ext	\
 			amxc_ts_now	\
 			amxb_be_who_has \
 			gmap_device_clearTag \
-			gmap_device_setTag
+			gmap_device_setTag \
+			gmap_devices_findByMac
 
 
 LDFLAGS += -g $(addprefix $(WRAP_FUNC),$(MOCK_WRAP))

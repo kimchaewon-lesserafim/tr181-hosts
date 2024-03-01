@@ -121,3 +121,8 @@ bool __wrap_gmap_device_setTag(const char* key, const char* tags, const char* ex
     check_expected(mode);
     return true;
 }
+
+char* __wrap_gmap_devices_findByMac(const char* mac) {
+    check_expected(mac);
+    return (char*) mock();
+}

@@ -87,6 +87,10 @@ void _hosts_active_changed(const cstring_t const event_name,
                            const amxc_var_t* const event_data,
                            void* const priv);
 
+void _hosts_protected_changed(const cstring_t const event_name,
+                              const amxc_var_t* const event_data,
+                              void* const priv);
+
 void _hosts_added(const cstring_t const event_name,
                   const amxc_var_t* const event_data,
                   void* const priv);
@@ -95,6 +99,9 @@ void _hosts_added(const cstring_t const event_name,
 void _hosts_removed(const cstring_t const event_name,
                     const amxc_var_t* const event_data,
                     void* const priv);
+
+amxd_status_t _RemoveInactiveDevices(amxd_object_t* object, amxd_function_t* func,
+                                     amxc_var_t* args, amxc_var_t* ret);
 #ifdef __cplusplus
 }
 #endif
