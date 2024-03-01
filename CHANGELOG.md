@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.5.0 - 2024-03-01(15:56:17 +0000)
+
+### New
+
+- [tr181-Hosts] Provide DM function to clean up inactive Host instances - Device.Hosts part
+
 ## Release v0.4.5 - 2024-02-26(11:17:41 +0000)
 
 ### Fixes
