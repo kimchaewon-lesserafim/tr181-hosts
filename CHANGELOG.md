@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.0 - 2024-03-12(14:25:48 +0000)
+
+### New
+
+- [TR181-Hosts] Add more configuration parameters for Hosts instance cleanup
+
 ## Release v0.5.0 - 2024-03-01(15:56:17 +0000)
 
 ### New
