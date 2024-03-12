@@ -81,6 +81,7 @@ void hosts_sync_add_remove_failure(void** state);
 void hosts_sync_change_protected(void** state);
 void hosts_sync_tag_untag(void** state);
 void hosts_sync_wifi_device(void** state);
+void hosts_sync_config(void** state);
 
 #ifdef __cplusplus
 }

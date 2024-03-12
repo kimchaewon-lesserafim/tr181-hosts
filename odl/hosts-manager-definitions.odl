@@ -6,8 +6,8 @@
 
 %define {
     /**
-     * This object provides information about each of the hosts on the LAN, 
-     * including those whose IP address was allocated by the CPE using DHCP as well as hosts with statically allocated IP addresses. 
+     * This object provides information about each of the hosts on the LAN,
+     * including those whose IP address was allocated by the CPE using DHCP as well as hosts with statically allocated IP addresses.
      * It can also include non-IP hosts.
      *
      * @version 1.0
@@ -24,7 +24,7 @@
         %protected csv_string SupportedSchedulerControllers = "mod-scheduler-amxp";
 
         /**
-        * Configures the module that should be used to apply this Hosts configuration 
+        * Configures the module that should be used to apply this Hosts configuration
         * can only be one of the supported controllers configured in Hosts.SupportedSchedulerControllers
         *
         * @version 1.0
@@ -33,6 +33,11 @@
             on action validate call check_is_empty_or_in "Hosts.SupportedSchedulerControllers";
         }
 
+        /**
+         * This object provides additional configuration related to hosts management
+         *
+         * @version 1.0
+         */
         object '${prefix_}HostConfig' {
             /**
              * Determines the max number of Hosts that may exist. This value is
@@ -41,6 +46,38 @@
              * @version 1.0
              */
             uint32 MaxDevices;
+
+            /**
+             * Interval (in seconds) between two cleanups of the inactive devices.
+             *
+             * @version 1.0
+             */
+            uint32 InactiveCheckInterval;
+
+            /**
+             * Number of LAN devices in the Hosts table to reach so that cleanup based on threshold is triggered,
+             * meaning that devices inactive for more than MaxInactiveTimeThreshold are removed.
+             *
+             * @version 1.0
+             */
+            uint32 InactiveCheckThreshold;
+
+            /**
+             * Maximum amount of time (in seconds) a device can be inactive before being removed unconditionally
+             * from the Hosts table at each InactiveCheckInterval.
+             * A value of 0 means unlimited (inactive devices are not removed when inactive).
+             *
+             * @version 1.0
+             */
+            uint32 MaxInactiveTime;
+
+            /**
+             * Maximum amount of time (in seconds) a device can be inactive before being removed
+             * at each InactiveCheckInterval when InactiveCheckThreshold is reached.
+             *
+             * @version 1.0
+             */
+            uint32 MaxInactiveTimeThreshold;
 
             /**
              * Cleanup function. Removes all inactive (and unprotected) devices
@@ -53,7 +90,11 @@
 
 %populate {
     synchronize 'Devices.Config.global.' <-> 'Hosts.${prefix_}HostConfig.' {
-        parameter 'MaxLanDevices' <-> 'MaxDevices';
+        %batch parameter 'MaxLanDevices' <-> 'MaxDevices';
+        %batch parameter 'InactiveCheckInterval' <-> 'InactiveCheckInterval';
+        %batch parameter 'InactiveCheckThreshold' <-> 'InactiveCheckThreshold';
+        %batch parameter 'MaxInactiveTime' <-> 'MaxInactiveTime';
+        %batch parameter 'MaxInactiveTimeThreshold' <-> 'MaxInactiveTimeThreshold';
     }
 }
 

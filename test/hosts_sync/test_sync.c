@@ -65,6 +65,7 @@
 #include <cmocka.h>
 #include "hosts_manager.h"
 #include "hosts_sync.h"
+#include "hosts_accesscontroller.h"
 
 #include "../common/mock.h"
 #include "../common/common_functions.h"
@@ -113,6 +114,8 @@ int test_setup(UNUSED void** state) {
 
     _dummy_main(0, &dm, &parser);
 
+    assert_int_equal(amxo_parser_start_synchronize(&parser), 0);
+
     test_handle_events();
 
     return 0;
@@ -121,6 +124,7 @@ int test_setup(UNUSED void** state) {
 int test_teardown(UNUSED void** state) {
     amxo_resolver_import_close_all();
     _dummy_main(1, &dm, &parser);
+    amxo_parser_stop_synchronize(&parser);
     amxd_dm_clean(&dm);
     amxo_parser_clean(&parser);
     test_unregister_dummy_be();
@@ -368,4 +372,65 @@ void hosts_sync_wifi_device(void** state) {
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", NULL, gmap_query_expression_stop_matching);
 
     assert_int_equal(_hosts_manager_main(1, &dm, &parser), 0);
+}
+
+static int compare_params(amxc_var_t* data_a,
+                          amxc_var_t* data_b,
+                          const char* key_a,
+                          const char* key_b) {
+    int ret = -1;
+    int status = 0;
+
+    amxc_var_t* a = GET_ARG(data_a, key_a);
+    amxc_var_t* b = GET_ARG(data_b, key_b);
+
+    when_null(a, exit);
+    when_null(b, exit);
+
+    if((amxc_var_compare(a, b, &status) == 0) && (status == 0)) {
+        ret = 0;
+    }
+
+exit:
+    return ret;
+}
+
+void hosts_sync_config(void** state) {
+    amxc_var_t* prefix_var = NULL;
+    amxd_object_t* devices_cfg = NULL;
+    amxd_object_t* hosts_cfg = NULL;
+    amxc_var_t devices_params;
+    amxc_var_t hosts_params;
+
+    amxc_var_init(&devices_params);
+    amxc_var_init(&hosts_params);
+
+    assert_ptr_not_equal(bus_ctx, NULL);
+    will_return(__wrap_amxb_be_who_has, bus_ctx);
+    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(_hosts_manager_main(0, &dm, &parser), 0);
+
+    prefix_var = get_prefix_var();
+    devices_cfg = amxd_dm_findf(&dm, "Devices.Config.global.");
+    hosts_cfg = amxd_dm_findf(&dm, "Hosts.%sHostConfig.", GET_CHAR(prefix_var, NULL));
+
+    assert_non_null(devices_cfg);
+    assert_non_null(hosts_cfg);
+
+    assert_int_equal(amxd_object_get_params(devices_cfg, &devices_params, amxd_dm_access_private), 0);
+    assert_int_equal(amxd_object_get_params(hosts_cfg, &hosts_params, amxd_dm_access_private), 0);
+
+    // Verify that the config parameters have the default gmap values
+    assert_int_equal(compare_params(&devices_params, &hosts_params, "MaxLanDevices", "MaxDevices"), 0);
+    assert_int_equal(compare_params(&devices_params, &hosts_params, "InactiveCheckInterval", "InactiveCheckInterval"), 0);
+    assert_int_equal(compare_params(&devices_params, &hosts_params, "InactiveCheckThreshold", "InactiveCheckThreshold"), 0);
+    assert_int_equal(compare_params(&devices_params, &hosts_params, "MaxInactiveTime", "MaxInactiveTime"), 0);
+    assert_int_equal(compare_params(&devices_params, &hosts_params, "MaxInactiveTimeThreshold", "MaxInactiveTimeThreshold"), 0);
+
+    assert_int_equal(_hosts_manager_main(1, &dm, &parser), 0);
+
+    amxc_var_clean(&devices_params);
+    amxc_var_clean(&hosts_params);
 }

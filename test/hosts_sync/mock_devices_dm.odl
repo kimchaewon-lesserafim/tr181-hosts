@@ -22,6 +22,16 @@ object Devices {
             string AssociatedDevice = "";
         }
     }
+
+    object Config {
+        object global {
+            uint32 MaxLanDevices = 250;
+            uint32 InactiveCheckInterval = 43200;
+            uint32 InactiveCheckThreshold = 150;
+            uint32 MaxInactiveTime = 0;
+            uint32 MaxInactiveTimeThreshold = 2592000;
+        }
+    }
 }
 
 %populate {
