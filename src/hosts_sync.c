@@ -172,10 +172,10 @@ static amxs_status_t sync_param_action_cb(UNUSED const amxs_sync_entry_t* entry,
     const cstring_t path = GET_CHAR(data, "path");
     amxc_var_t* params = amxc_var_get_first(GET_ARG(data, "parameters"));
 
+    amxd_trans_init(&trans);
     when_null(path, exit);
     when_null(params, exit);
 
-    amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_select_pathf(&trans, "%s", path);
     amxd_trans_set_param(&trans, amxc_var_key(params), params);
@@ -185,6 +185,7 @@ static amxs_status_t sync_param_action_cb(UNUSED const amxs_sync_entry_t* entry,
     status = amxs_status_ok;
 exit:
     amxd_trans_clean(&trans);
+
     return status;
 }
 
