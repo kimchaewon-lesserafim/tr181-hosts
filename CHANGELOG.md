@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.1 - 2024-03-20(21:02:04 +0000)
+
+### Other
+
+- [tr181-hosts] Systematic Crash in hosts-manager when invoking RemoveInactiveDevices() Function
+
 ## Release v0.6.0 - 2024-03-12(14:25:48 +0000)
 
 ### New
