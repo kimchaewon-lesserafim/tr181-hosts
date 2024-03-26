@@ -63,7 +63,7 @@ import "${name}.so" as "${name}";
 import "mod-dmext.so";
 
 requires "NetModel.Intf.";
-requires "Devices.";
+requires "Devices.Config.global.";
 
 include "${definition_file}";
 
