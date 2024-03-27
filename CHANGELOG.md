@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.1 - 2024-03-27(10:24:24 +0000)
+
+### Fixes
+
+- Require Devices.Config.global. instead of Devices.
+
 ## Release v0.7.0 - 2024-03-23(13:16:46 +0000)
 
 ### New
