@@ -19,7 +19,7 @@
          *
          * * @version 1.0
           */
-        object Host[] {
+        %persistent object Host[] {
 
             /**
              * The number of entries in the Host table.
@@ -41,7 +41,8 @@
              * 
              * @version 1.0
              */
-            %unique %read-only string PhysAddress {
+            %unique %persistent %read-only string PhysAddress {
+                userflags %upc;
                 on action validate call check_maximum_length 64;
                 on action validate call is_valid_macaddr;
             }
