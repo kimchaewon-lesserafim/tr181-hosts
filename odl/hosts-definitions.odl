@@ -31,9 +31,9 @@
              * The following mandatory constraint MUST be enforced:
              * The value MUST NOT be empty.
              */
-            %protected %unique %key string DeviceReference {
+            %protected %persistent %unique string DeviceReference {
+                userflags %upc;
                 on action validate call check_maximum_length 64;
-                on action validate call check_minimum_length 1;
             }
 
             /**
@@ -41,8 +41,7 @@
              * 
              * @version 1.0
              */
-            %unique %persistent %read-only string PhysAddress {
-                userflags %upc;
+            %unique %read-only string PhysAddress {
                 on action validate call check_maximum_length 64;
                 on action validate call is_valid_macaddr;
             }

@@ -84,6 +84,10 @@ int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
     case AMXO_START:
         hosts_dm = dm;
         hosts_parser = parser;
+        rv = amxo_parser_parse_string(parser, "?include '${odl.directory}/${name}.odl':'${odl.dm-defaults}';", amxd_dm_get_root(dm));
+        if(rv != 0) {
+            SAH_TRACEZ_WARNING(ME, "Failed to parse defaults");
+        }
         rv = hosts_sync_init(dm, parser);
         when_failed_trace(rv, exit, ERROR, "Problem with hosts init");
         hosts_scheduler_init(dm, parser);

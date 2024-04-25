@@ -124,12 +124,15 @@ static int hosts_create_object(amxc_string_t* aliaspath) {
     int rv = 0;
     int host_index = 0;
     amxd_trans_t trans;
-    amxc_string_t search;
     amxd_object_t* hostobject = NULL;
 
-    amxc_string_init(&search, 0);
     amxd_trans_init(&trans);
+    /* 1. If there is already an existing object with DeviceReference equal to
+     * aliaspath return its index */
+    hostobject = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "Hosts.Host.[DeviceReference=='%s']", amxc_string_get(aliaspath, 0));
+    when_not_null_status(hostobject, exit, host_index = amxd_object_get_index(hostobject));
 
+    /* 2. Add it if not there */
     amxd_trans_select_pathf(&trans, "Hosts.Host.");
     amxd_trans_add_inst(&trans, 0, NULL);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
@@ -138,15 +141,13 @@ static int hosts_create_object(amxc_string_t* aliaspath) {
     rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
     when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
 
-    amxc_string_setf(&search, "Hosts.Host.[DeviceReference=='%s']", amxc_string_get(aliaspath, 0));
-    hostobject = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "%s", amxc_string_get(&search, 0));
+    hostobject = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "Hosts.Host.[DeviceReference=='%s']", amxc_string_get(aliaspath, 0));
     when_null_trace(hostobject, exit, ERROR, "Problem amxd_dm_findf ");
 
     host_index = amxd_object_get_index(hostobject);
 
 exit:
     amxd_trans_clean(&trans);
-    amxc_string_clean(&search);
     return host_index;
 }
 
