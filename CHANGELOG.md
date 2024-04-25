@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.4 - 2024-04-25(11:02:32 +0000)
+
+### Fixes
+
+- [tr181-hosts] DeviceName, DeviceLocation, and DeviceMobility configurations are lost after reboot.
+
 ## Release v0.7.3 - 2024-04-11(07:56:29 +0000)
 
 ### Other
