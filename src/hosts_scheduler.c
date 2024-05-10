@@ -230,6 +230,30 @@ exit:
     return rv;
 }
 
+/* Check if there is a schedule that is currently active. */
+bool hosts_scheduler_check_ac_schedule(amxd_object_t* ac_obj) {
+    int rv = -1;
+    bool act = true;
+    amxc_var_t args;
+    amxc_var_t ret;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+
+    when_null_trace(ac_obj, exit, ERROR, "Access control object is null");
+    get_scheduler_info(ac_obj, NULL, &args);
+    when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
+    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-check-schedule", &args, &ret);
+    when_failed_trace(rv, exit, ERROR, "scheduler-check-schedule from '%s' failed", scheduler.controller);
+    act = amxc_var_constcast(bool, &ret);
+
+exit:
+    amxc_var_clean(&ret);
+    amxc_var_clean(&args);
+
+    return act;
+}
+
 int hosts_scheduler_remove_all_ac_schedules(amxd_object_t* ac_obj) {
     int rv = -1;
     amxc_var_t var;

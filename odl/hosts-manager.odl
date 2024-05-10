@@ -11,6 +11,7 @@
 
     definition_file = "${name}-definitions.odl";
     save_file = "${rw_data_path}/${name}/${name}/${name}.odl";
+    ignore-disabled = true;
 
     // Use ODL persistent storage
     storage-path = "${rw_data_path}/${name}/";

@@ -118,6 +118,9 @@ int scheduler_remove_schedule_amxp(const char* function_name,
                                    amxc_var_t* args,
                                    amxc_var_t* ret);
 
+PRIVATE
+int scheduler_check_schedule_amxp(const char* function_name, amxc_var_t* args,
+                                  amxc_var_t* ret);
 #ifdef __cplusplus
 }
 #endif

@@ -247,8 +247,13 @@ void hosts_can_change_schedule(void** state) {
     expect_string(dummy_func, function_name, "scheduler-change-schedule");
     check_data = build_check_arg(ac_obj, ac_sched_obj);
     expect_check(dummy_func, args, check_args, check_data);
-    test_handle_events();
 
+    mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
+    expect_string(dummy_func, function_name, "scheduler-change-schedule");
+    check_data = build_check_arg(ac_obj, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
+
+    test_handle_events();
     amxc_var_clean(&params);
     amxc_var_clean(&ret);
 }

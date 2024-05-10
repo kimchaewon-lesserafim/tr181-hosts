@@ -111,13 +111,13 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
                 allow_access = false;
             }
         } else {
-            // more logical would be to check if an enabled instance is available
-            // The code below implements that check
-            // When added move the declaration to the beginning of the scope
+            /* More logical would be to check if an enabled instance is
+             * available AND that we are currently out of all enabled instances
+             * windows. The code below implements that check */
             amxc_llist_t paths;
             amxc_llist_init(&paths);
             amxd_object_resolve_pathf(schedule_templ, &paths, "[Enable==true].");
-            if(!amxc_llist_is_empty(&paths)) {
+            if(!amxc_llist_is_empty(&paths) && !hosts_scheduler_check_ac_schedule(ac_obj)) {
                 allow_access = false;
             }
             amxc_llist_clean(&paths, amxc_string_list_it_free);
@@ -225,7 +225,7 @@ int hosts_accesscontroller_end_interval_wrapper(UNUSED const char* function_name
             info = (host_ac_info_t*) ac_obj->priv;
             when_null_trace(info, exit, ERROR, "No private data from controller");
             amxc_var_for_each(entry, info->lan_devices_ht) {
-                retval = hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry));
+                retval = hosts_accesscontrol_enforce(ac_obj, amxc_var_key(entry), GET_CHAR(entry, NULL));
                 when_failed_trace(retval, exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
             }
         }

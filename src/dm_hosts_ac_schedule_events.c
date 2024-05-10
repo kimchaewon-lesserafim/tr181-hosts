@@ -83,9 +83,11 @@ void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
     info = (host_ac_info_t*) ac_obj->priv;
     when_null_trace(info, exit, ERROR, "No private data given for access control");
     when_null_trace(info->lan_devices_ht, exit, ERROR, "No devices attached to the access control object");
-    // block by default, timer will reverse if needed
-    amxc_var_for_each(entry, info->lan_devices_ht) {
-        when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+    // if enabled block by default, timer will reverse if needed
+    if(amxd_object_get_value(bool, schedule_obj, "Enable", NULL)) {
+        amxc_var_for_each(entry, info->lan_devices_ht) {
+            when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+        }
     }
 
     hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
@@ -127,6 +129,9 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
         hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
     } else {
         hosts_scheduler_change_ac_schedule(ac_obj, schedule_obj);
+        amxc_var_for_each(entry, info->lan_devices_ht) {
+            hosts_accesscontrol_enforce(info->obj, amxc_var_key(entry), GET_CHAR(entry, NULL));
+        }
     }
 
 exit:

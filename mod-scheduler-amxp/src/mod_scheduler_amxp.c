@@ -202,6 +202,26 @@ exit:
     return rv;
 }
 
+int scheduler_check_schedule_amxp(UNUSED const char* function_name,
+                                  amxc_var_t* args, amxc_var_t* ret) {
+    int rv = -1;
+    const char* ac_id = GET_CHAR(args, "AccessControlId");
+    ac_schedule_t* ac_schedule = NULL;
+
+    amxc_var_set(bool, ret, true);
+    when_str_empty_trace(ac_id, exit, ERROR, "Missing argument 'AccessControlId'");
+
+    ac_schedule = scheduler_fetch(ac_id);
+    rv = 0;
+    when_null_trace(ac_schedule, exit, WARNING, "Failed to fetch scheduler for '%s', maybe no schedules available", ac_id);
+    if(ac_schedule->active <= 0) {
+        amxc_var_set(bool, ret, false);
+    }
+
+exit:
+    return rv;
+}
+
 int scheduler_add_or_change_schedule_amxp(const char* function_name,
                                           amxc_var_t* args,
                                           UNUSED amxc_var_t* ret) {
@@ -287,6 +307,7 @@ static AMXM_CONSTRUCTOR scheduler_amxp_start(void) {
     amxm_module_add_function(mod, "scheduler-add-schedule", scheduler_add_or_change_schedule_amxp);
     amxm_module_add_function(mod, "scheduler-change-schedule", scheduler_add_or_change_schedule_amxp);
     amxm_module_add_function(mod, "scheduler-remove-schedule", scheduler_remove_schedule_amxp);
+    amxm_module_add_function(mod, "scheduler-check-schedule", scheduler_check_schedule_amxp);
 
     // initialize htable with schedules - start with pre-allocating 10 buckets
     // if more are needed the htable will grow
