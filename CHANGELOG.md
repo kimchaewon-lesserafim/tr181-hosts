@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.5 - 2024-05-10(06:54:50 +0000)
+
+### Fixes
+
+- [Hosts-manager] Disabling should behave the same as removing
+
 ## Release v0.7.4 - 2024-04-25(11:02:32 +0000)
 
 ### Fixes
