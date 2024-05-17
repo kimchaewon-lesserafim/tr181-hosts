@@ -5,7 +5,7 @@
          * Access is allowed if no instance of AccessControl is defined for a device.
          * If access is not allowed, then the LAN device cannot access the broadband network.
          * At most one entry in this table can exist with a given value for Alias, or with a given value for PhysAddress.
-         * 
+         *
          * @version 1.0
          */
         %persistent object AccessControl[] {
@@ -16,7 +16,7 @@
              *
              */
             counted with AccessControlNumberOfEntries;
-            
+
             /**
              * Alias for the instance
              *
@@ -35,7 +35,7 @@
 
             /**
              * Unique physical identifier of the host. For many layer 2 technologies this is typically a MAC address.
-             * 
+             *
              * @version 1.0
              */
             %persistent string PhysAddress {
@@ -82,7 +82,7 @@
              * Allows or denies access for a device.
              * If AccessPolicy is set to "Allow", device access is allowed based on the Schedule objects.
              * Access is enabled if there is no Schedule object defined.
-             * If AccessPolicy is set to "Deny", defined Schedule objects are ignored and no access is allowed for the device. 
+             * If AccessPolicy is set to "Deny", defined Schedule objects are ignored and no access is allowed for the device.
              * Enumeration of:
              *     - Allow
              *     - Deny
@@ -94,10 +94,34 @@
                 on action validate call check_enum
                     ["Allow", "Deny"];
             }
+
             /**
+             * Comma-separated list of strings. Each list item MUST be the Path Name of a row in the Schedules.Schedule. table.
+             * If the referenced object is deleted, the corresponding item MUST be removed from the list. Each reference provides a schedule where access is enabled.
+             *
+             * The list of ScheduleRefs is interpreted in the following manner:
+             * - When all ScheduleRefs have Status set to Disabled or StackDisabled, the Pinhole Status is set to Disabled
+             * - When at least one ScheduleRef is set to Active, the Pinhole Status is set to Active
+             * - When one or more SchedulerRefs have Status set to Inactive (without any set to Active), the Pinhole Status is set set Inactive
+             * - Otherwise the Pinhole Status is set to Error
+             */
+            %persistent csv_string ScheduleRef {
+                on action validate call csv_values_matches_regexp "^$|^(Device\.)?Schedules\.Schedule\.[0-9]+\.?$";
+                on action validate call check_is_object_ref;
+                on action write call set_object_ref;
+                on action destroy call destroy_object_ref;
+                on action read call read_object_ref  { "'Device.Schedules.'" = "Schedules." };
+                default "";
+                userflags %usersetting;
+            }
+
+            /**
+             * This object was DEPRECATED in 2.18 and replaced by the ScheduleRef parameter.
+             * When the ScheduleRef is filled in the Schedule object is ignored!
+             *
              * Each instance of this object provides a schedule where access is enabled.
              * At most one entry in this table can exist with a given value for Alias.
-             * 
+             *
              * @version 1.0
              */
             %persistent object Schedule[] {
@@ -106,7 +130,7 @@
                  * The number of entries in the Schedule table.
                  */
                 counted with ScheduleNumberOfEntries;
-                
+
                 /**
                  * Alias for the instance
                  *
@@ -140,7 +164,7 @@
                  * Start time is in local time zone. Possible patterns:
                  *     <Empty> (an empty string) - (Not currently supported)
                  *     ([01][0-9]|2[0-3]):[0-5][0-9]
-                 * 
+                 *
                  * @version 1.0
                  */
                 %persistent string StartTime {
@@ -171,10 +195,14 @@
 
     on event "dm:instance-added" call ac_event_ac_added
         filter 'path matches "^Hosts\.AccessControl\.$"';
-    
+
     on event "dm:object-changed" call ac_event_origin_changed
         filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&
                 contains("parameters.${prefix_}Origin")';
+
+    on event "dm:object-changed" call ac_event_scheduleref_changed
+        filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&
+                contains("parameters.ScheduleRef")';
 
     on event "dm:object-changed" call ac_event_schedule_changed
         filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.Schedule\.[0-9]+\.$"';

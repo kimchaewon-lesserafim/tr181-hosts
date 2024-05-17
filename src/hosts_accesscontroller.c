@@ -86,12 +86,14 @@ exit:
 int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUSED const char* phys_addr) {
     int rv = 0;
     bool allow_access = false;
+    bool use_schedule_ref = false;
     const cstring_t policy = NULL;
     amxc_var_t* config = hosts_manager_get_config();
 
     when_null_trace(ac_obj, exit, ERROR, "AccessControl for %s does not exist.", dev_key);
 
     policy = GET_CHAR(amxd_object_get_param_value(ac_obj, "AccessPolicy"), NULL);
+    use_schedule_ref = !str_empty(GET_CHAR(amxd_object_get_param_value(ac_obj, "ScheduleRef"), NULL));
 
     if(!amxd_object_get_value(bool, ac_obj, "Enable", NULL)) {
         // If accesscontrol is disabled -> always allow
@@ -100,27 +102,38 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
         // When AccessPolicy is "Deny" -> always block
         allow_access = false;
     } else if(strcmp(policy, "Allow") == 0) {
-        amxd_object_t* schedule_templ = amxd_object_findf(ac_obj, "Schedule.");
-        // When AccessPolicy is "Allow"
-        //    -> allow access when no schedules available
-        //    -> block access when a schedule is available, unless schedule items are available
-        allow_access = true;
-        // currently only check if an schedule instance is available
-        if(!GET_BOOL(config, "ignore-disabled")) {
-            if(amxd_object_first_instance(schedule_templ) != NULL) {
+        if(use_schedule_ref) {
+            host_ac_info_t* info = NULL;
+
+            allow_access = true;
+            info = (host_ac_info_t*) ac_obj->priv;
+
+            if(info->schedule_status != SCHEDULE_STATUS_ACTIVE) {
                 allow_access = false;
             }
         } else {
-            /* More logical would be to check if an enabled instance is
-             * available AND that we are currently out of all enabled instances
-             * windows. The code below implements that check */
-            amxc_llist_t paths;
-            amxc_llist_init(&paths);
-            amxd_object_resolve_pathf(schedule_templ, &paths, "[Enable==true].");
-            if(!amxc_llist_is_empty(&paths) && !hosts_scheduler_check_ac_schedule(ac_obj)) {
-                allow_access = false;
+            amxd_object_t* schedule_templ = amxd_object_findf(ac_obj, "Schedule.");
+            // When AccessPolicy is "Allow"
+            //    -> allow access when no schedules available
+            //    -> block access when a schedule is available, unless schedule items are available
+            allow_access = true;
+            // currently only check if an schedule instance is available
+            if(!GET_BOOL(config, "ignore-disabled")) {
+                if(amxd_object_first_instance(schedule_templ) != NULL) {
+                    allow_access = false;
+                }
+            } else {
+                /* More logical would be to check if an enabled instance is
+                 * available AND that we are currently out of all enabled instances
+                 * windows. The code below implements that check */
+                amxc_llist_t paths;
+                amxc_llist_init(&paths);
+                amxd_object_resolve_pathf(schedule_templ, &paths, "[Enable==true].");
+                if(!amxc_llist_is_empty(&paths) && !hosts_scheduler_check_ac_schedule(ac_obj)) {
+                    allow_access = false;
+                }
+                amxc_llist_clean(&paths, amxc_string_list_it_free);
             }
-            amxc_llist_clean(&paths, amxc_string_list_it_free);
         }
     }
 
@@ -133,8 +146,10 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
         SAH_TRACE_INFO("Block Host key: %s - %i!", dev_key, rv);
     }
 
-    // this will activate or deactivate the schedules if needed.
-    hosts_scheduler_update_ac_schedule(ac_obj);
+    if(!use_schedule_ref) {
+        // this will activate or deactivate the schedules if needed.
+        hosts_scheduler_update_ac_schedule(ac_obj);
+    }
 
 exit:
     return rv;

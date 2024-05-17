@@ -84,6 +84,8 @@ int main(void) {
         cmocka_unit_test(hosts_can_change_schedule_with_empty_starttime),
         cmocka_unit_test(hosts_can_stop_schedule_with_empty_starttime),
         cmocka_unit_test(hosts_can_start_other_schedule_with_empty_starttime),
+        cmocka_unit_test(hosts_ignore_schedule_since_schedule_ref_present),
+        cmocka_unit_test(hosts_start_schedule_since_schedule_ref_is_removed),
     };
     return cmocka_run_group_tests(AccessControltests, test_setup, test_teardown);
 }

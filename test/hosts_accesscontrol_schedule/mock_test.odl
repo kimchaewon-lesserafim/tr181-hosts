@@ -1,5 +1,6 @@
 %config {
     name = "hosts-manager";
+
     hosts-manager = {
         mod-dir = "../common/modules"
     };

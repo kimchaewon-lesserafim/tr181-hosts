@@ -75,25 +75,6 @@
 
 static const char* value = "";
 
-void test_handle_events() {
-    printf("Handling events ");
-    while(amxp_signal_read() == 0) {
-        printf(".");
-    }
-    printf("\n");
-    printf("\n");
-}
-
-amxd_status_t _dummy_dmstats_func(UNUSED amxd_object_t* object,
-                                  UNUSED amxd_param_t* param,
-                                  UNUSED amxd_action_t reason,
-                                  UNUSED const amxc_var_t* const args,
-                                  UNUSED amxc_var_t* const retval,
-                                  UNUSED void* priv) {
-
-    return amxd_status_ok;
-}
-
 void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "check_schedule", AMXO_FUNC(_check_schedule)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_removed", AMXO_FUNC(_ac_removed)), 0);
@@ -103,6 +84,7 @@ void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_ac_changed", AMXO_FUNC(_ac_event_ac_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_added", AMXO_FUNC(_ac_event_schedule_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_changed", AMXO_FUNC(_ac_event_schedule_changed)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_scheduleref_changed", AMXO_FUNC(_ac_event_scheduleref_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_origin_changed", AMXO_FUNC(_ac_event_origin_changed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ac_event_schedule_removed", AMXO_FUNC(_ac_event_schedule_removed)), 0);
 

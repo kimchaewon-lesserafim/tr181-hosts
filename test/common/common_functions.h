@@ -72,15 +72,6 @@
 #include <amxb/amxb_be.h>
 #include <amxb/amxb_connect.h>
 
-void test_handle_events(void);
-
-amxd_status_t _dummy_dmstats_func(amxd_object_t* object,
-                                  amxd_param_t* param,
-                                  amxd_action_t reason,
-                                  const amxc_var_t* const args,
-                                  amxc_var_t* const retval,
-                                  void* priv);
-
 void resolver_add_all_functions(amxo_parser_t* parser);
 
 amxc_var_t* build_check_arg(amxd_object_t* ac_obj, amxd_object_t* ac_sched_obj);

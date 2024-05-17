@@ -33,7 +33,7 @@ else
 	CFLAGS += -Wstrict-prototypes -Wold-style-definition -Wnested-externs -std=c11
 endif
 
-LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC -lamxc -lamxs -lamxm -lgmap-client -lamxd -lsahtrace -lnetmodel
+LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC -lamxc -lamxs -lamxm -lgmap-client -lamxd -lsahtrace -lnetmodel -ltr181-schedules
 
 # targets
 all: $(TARGET_SO)

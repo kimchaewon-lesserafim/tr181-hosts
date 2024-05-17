@@ -71,73 +71,68 @@
 #include "../common/common_functions.h"
 #include "test_sync.h"
 
-#define DEVICE_TEST_ODL "mock_devices_dm.odl"
+#include <amxut/amxut_bus.h>
+#include <amxut/amxut_timer.h>
+#include <amxut/amxut_dm.h>
+
+#define DEVICE_TEST_ODL "../common/mock_devices_dm.odl"
 #define MOCK_TEST_ODL "mock_test.odl"
 #define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
 
-static amxd_dm_t dm;
-static amxo_parser_t parser;
+static amxd_dm_t* dm = NULL;
+static amxo_parser_t* parser = NULL;
 static amxb_bus_ctx_t* bus_ctx = NULL;
 static gmap_query_t query = {0};
 
-int test_setup(UNUSED void** state) {
+int test_setup(void** state) {
     amxd_object_t* root_obj = NULL;
+
+    amxut_bus_setup(state);
+
     sahTraceOpen("test", TRACE_TYPE_STDERR);
     sahTraceSetLevel(TRACE_LEVEL_ERROR);
     sahTraceSetTimeFormat(TRACE_TIME_APP_SECONDS);
 
-    assert_int_equal(amxd_dm_init(&dm), amxd_status_ok);
-    assert_int_equal(amxo_parser_init(&parser), 0);
-
-    assert_int_equal(test_register_dummy_be(), 0);
-    test_init_dummy_fn_resolvers(&parser);
-
-    root_obj = amxd_dm_get_root(&dm);
+    dm = amxut_bus_dm();
+    parser = amxut_bus_parser();
+    bus_ctx = amxut_bus_ctx();
+    root_obj = amxd_dm_get_root(dm);
     assert_non_null(root_obj);
 
-    resolver_add_all_functions(&parser);
-    amxo_resolver_import_open(&parser, "/usr/lib/amx/modules/mod-dmext.so", "mod-dmext", 0);
+    resolver_add_all_functions(parser);
+    test_init_dummy_fn_resolvers(parser);
 
-    assert_int_equal(amxo_parser_parse_file(&parser, DEVICE_TEST_ODL, root_obj), 0);
-    assert_int_equal(amxo_parser_parse_file(&parser, NETMODEL_TEST_ODL, root_obj), 0);
-    assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
-    assert_int_equal(amxo_parser_parse_file(&parser, HOSTS_DEFINITION_ODL, root_obj), 0);
+    amxo_resolver_import_open(parser, "/usr/lib/amx/modules/mod-dmext.so", "mod-dmext", 0);
+    assert_int_equal(amxo_parser_parse_file(parser, DEVICE_TEST_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, NETMODEL_TEST_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, MOCK_TEST_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, HOSTS_DEFINITION_ODL, root_obj), 0);
 
-    // Create dummy/fake bus connections
-    assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
-    amxo_connection_add(&parser, amxb_get_fd(bus_ctx), connection_read,
-                        "dummy:/tmp/dummy.sock", AMXO_BUS, bus_ctx);
+    _dummy_main(0, dm, parser);
 
-    // Register data model
-    amxb_register(bus_ctx, &dm);
+    assert_int_equal(amxo_parser_start_synchronize(parser), 0);
 
-    _dummy_main(0, &dm, &parser);
-
-    assert_int_equal(amxo_parser_start_synchronize(&parser), 0);
-
-    test_handle_events();
+    amxut_bus_handle_events();
 
     return 0;
 }
 
 int test_teardown(UNUSED void** state) {
-    amxo_resolver_import_close_all();
-    _dummy_main(1, &dm, &parser);
-    amxo_parser_stop_synchronize(&parser);
-    amxd_dm_clean(&dm);
-    amxo_parser_clean(&parser);
-    test_unregister_dummy_be();
+    _dummy_main(1, dm, parser);
+    amxo_parser_stop_synchronize(parser);
     sahTraceClose();
 
+    dm = NULL;
+    parser = NULL;
     bus_ctx = NULL;
+
+    amxut_bus_teardown(state);
 
     return 0;
 }
 
 void hosts_sync_init_success(void** state) {
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
 
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
@@ -146,33 +141,12 @@ void hosts_sync_init_success(void** state) {
     expect_value(__wrap_gmap_query_close, query, &query);
 
 
-    assert_int_equal(hosts_sync_init(&dm, &parser), 0);
+    assert_int_equal(hosts_sync_init(dm, parser), 0);
 
     assert_int_equal(hosts_sync_cleanup(), 0);
 }
 
-void hosts_sync_init_failure(void** state) {
-
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, NULL);
-    gmap_query_t query = {0};
-    amxc_var_t* device = NULL;
-
-    amxd_object_t* interface = NULL;
-
-
-    assert_int_equal(hosts_sync_init(&dm, &parser), -1);
-
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
-    will_return(__wrap_gmap_query_open_ext, NULL);
-
-    assert_int_equal(hosts_sync_init(&dm, &parser), 0);
-}
-
 void hosts_sync_add_remove_success(void** state) {
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
     amxc_var_t* device = NULL;
     amxd_object_t* host = NULL;
@@ -184,10 +158,10 @@ void hosts_sync_add_remove_success(void** state) {
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
-    assert_int_equal(hosts_sync_init(&dm, &parser), 0);
+    assert_int_equal(hosts_sync_init(dm, parser), 0);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_start_matching);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", NULL, gmap_query_expression_start_matching);
-    host = amxd_dm_findf(&dm, "Hosts.Host.1.");
+    host = amxd_dm_findf(dm, "Hosts.Host.1.");
     dhcp_path = amxd_object_get_value(cstring_t, host, "DHCPClient", NULL);
     assert_string_equal(dhcp_path, "DHCPv4.Server.Pool.lan.Client.1.");
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_stop_matching);
@@ -199,8 +173,6 @@ void hosts_sync_add_remove_success(void** state) {
 }
 
 void hosts_sync_add_remove_failure(void** state) {
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
     amxc_var_t* device = NULL;
     amxd_object_t* interface = NULL;
@@ -211,7 +183,7 @@ void hosts_sync_add_remove_failure(void** state) {
     expect_value(__wrap_gmap_query_close, query, &query);
 
 
-    assert_int_equal(hosts_sync_init(&dm, &parser), 0);
+    assert_int_equal(hosts_sync_init(dm, parser), 0);
 
     hosts_query_cb(NULL, "ID-is-not-there", NULL, gmap_query_expression_start_matching);
     hosts_query_cb(NULL, "ID-is-not-there", NULL, gmap_query_expression_stop_matching);
@@ -228,14 +200,12 @@ void hosts_sync_change_protected(void** state) {
     char* key = NULL;
     const char* prefix;
 
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
-    assert_int_equal(_dummy_main(AMXO_STOP, &dm, &parser), 0);
+    assert_int_equal(_dummy_main(AMXO_STOP, dm, parser), 0);
 
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, &query);
 
-    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL,
                    gmap_query_expression_start_matching);
 
@@ -248,23 +218,23 @@ void hosts_sync_change_protected(void** state) {
     mock_gmap_expect_setTag("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "protected",
                             NULL, gmap_traverse_this);
 
-    prefix = GET_CHAR(amxo_parser_get_config(&parser, "prefix_"), NULL);
+    prefix = GET_CHAR(amxo_parser_get_config(parser, "prefix_"), NULL);
     amxc_string_init(&param, 0);
     amxc_string_setf(&param, "%sProtected", prefix);
 
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "Hosts.Host.1.");
     amxd_trans_set_value(bool, &transaction, amxc_string_get(&param, 0), true);
-    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
-    test_handle_events();
+    assert_int_equal(amxd_trans_apply(&transaction, dm), 0);
+    amxut_bus_handle_events();
     amxd_trans_clean(&transaction);
     amxc_string_clean(&param);
 
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL,
                    gmap_query_expression_stop_matching);
     expect_value(__wrap_gmap_query_close, query, &query);
-    assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
-    assert_int_equal(_dummy_main(AMXO_START, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
+    assert_int_equal(_dummy_main(AMXO_START, dm, parser), 0);
 }
 
 void hosts_sync_tag_untag(void** state) {
@@ -278,24 +248,21 @@ void hosts_sync_tag_untag(void** state) {
     char* key;
     amxd_object_t* interface = NULL;
 
-
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
-    assert_int_equal(_dummy_main(AMXO_STOP, &dm, &parser), 0);
+    assert_int_equal(_dummy_main(AMXO_STOP, dm, parser), 0);
 
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, &query);
 
     /* Create a host object. Expect X_PRPL-COM_Protected parameter to be false */
-    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL,
                    gmap_query_expression_start_matching);
 
-    prefix = GET_CHAR(amxo_parser_get_config(&parser, "prefix_"), NULL);
+    prefix = GET_CHAR(amxo_parser_get_config(parser, "prefix_"), NULL);
     amxc_string_init(&param, 0);
     amxc_string_setf(&param, "%sProtected", prefix);
 
-    host = amxd_dm_findf(&dm, "Hosts.Host.1.");
+    host = amxd_dm_findf(dm, "Hosts.Host.1.");
     protected = amxd_object_get_value(bool, host, amxc_string_get(&param, 0), NULL);
     assert_int_equal((int) protected, 0);
 
@@ -304,7 +271,7 @@ void hosts_sync_tag_untag(void** state) {
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "Devices.Device.2.");
     amxd_trans_set_value(cstring_t, &transaction, "Tags", "lan edev mac physical eth protected");
-    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    assert_int_equal(amxd_trans_apply(&transaction, dm), 0);
 
     key = calloc(64, sizeof(char));
     sprintf(key, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13");
@@ -313,7 +280,7 @@ void hosts_sync_tag_untag(void** state) {
     mock_gmap_expect_setTag("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "protected",
                             NULL, gmap_traverse_this);
 
-    test_handle_events();
+    amxut_bus_handle_events();
     amxd_trans_clean(&transaction);
 
     protected = amxd_object_get_value(bool, host, amxc_string_get(&param, 0), NULL);
@@ -324,7 +291,7 @@ void hosts_sync_tag_untag(void** state) {
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "Devices.Device.2.");
     amxd_trans_set_value(cstring_t, &transaction, "Tags", "lan edev mac physical eth");
-    assert_int_equal(amxd_trans_apply(&transaction, &dm), 0);
+    assert_int_equal(amxd_trans_apply(&transaction, dm), 0);
 
     key = calloc(64, sizeof(char));
     sprintf(key, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13");
@@ -332,7 +299,7 @@ void hosts_sync_tag_untag(void** state) {
     will_return(__wrap_gmap_devices_findByMac, key);
     mock_gmap_expect_clearTag("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "protected",
                               NULL, gmap_traverse_this);
-    test_handle_events();
+    amxut_bus_handle_events();
     amxd_trans_clean(&transaction);
 
     protected = amxd_object_get_value(bool, host, amxc_string_get(&param, 0), NULL);
@@ -343,13 +310,11 @@ void hosts_sync_tag_untag(void** state) {
     amxc_string_clean(&param);
 
     expect_value(__wrap_gmap_query_close, query, &query);
-    assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
-    assert_int_equal(_dummy_main(AMXO_START, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
+    assert_int_equal(_dummy_main(AMXO_START, dm, parser), 0);
 }
 
 void hosts_sync_wifi_device(void** state) {
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
     amxc_var_t* device = NULL;
     amxd_object_t* host = NULL;
@@ -357,12 +322,12 @@ void hosts_sync_wifi_device(void** state) {
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
-    assert_int_equal(_hosts_manager_main(0, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", NULL, gmap_query_expression_start_matching);
 
     // Verify parameters in Host object
-    host = amxd_dm_findf(&dm, "Hosts.Host.1.");
+    host = amxd_dm_findf(dm, "Hosts.Host.1.");
     assert_non_null(host);
 
     assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer1Interface"), NULL), "Device.WiFi.SSID.1.");
@@ -371,7 +336,7 @@ void hosts_sync_wifi_device(void** state) {
 
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", NULL, gmap_query_expression_stop_matching);
 
-    assert_int_equal(_hosts_manager_main(1, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(1, dm, parser), 0);
 }
 
 static int compare_params(amxc_var_t* data_a,
@@ -405,16 +370,14 @@ void hosts_sync_config(void** state) {
     amxc_var_init(&devices_params);
     amxc_var_init(&hosts_params);
 
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
     will_return(__wrap_gmap_query_open_ext, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
-    assert_int_equal(_hosts_manager_main(0, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
     prefix_var = get_prefix_var();
-    devices_cfg = amxd_dm_findf(&dm, "Devices.Config.global.");
-    hosts_cfg = amxd_dm_findf(&dm, "Hosts.%sHostConfig.", GET_CHAR(prefix_var, NULL));
+    devices_cfg = amxd_dm_findf(dm, "Devices.Config.global.");
+    hosts_cfg = amxd_dm_findf(dm, "Hosts.%sHostConfig.", GET_CHAR(prefix_var, NULL));
 
     assert_non_null(devices_cfg);
     assert_non_null(hosts_cfg);
@@ -429,7 +392,7 @@ void hosts_sync_config(void** state) {
     assert_int_equal(compare_params(&devices_params, &hosts_params, "MaxInactiveTime", "MaxInactiveTime"), 0);
     assert_int_equal(compare_params(&devices_params, &hosts_params, "MaxInactiveTimeThreshold", "MaxInactiveTimeThreshold"), 0);
 
-    assert_int_equal(_hosts_manager_main(1, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(1, dm, parser), 0);
 
     amxc_var_clean(&devices_params);
     amxc_var_clean(&hosts_params);

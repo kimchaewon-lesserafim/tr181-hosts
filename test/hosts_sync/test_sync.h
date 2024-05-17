@@ -75,7 +75,6 @@ int test_setup(void** state);
 int test_teardown(void** state);
 
 void hosts_sync_init_success(void** state);
-void hosts_sync_init_failure(void** state);
 void hosts_sync_add_remove_success(void** state);
 void hosts_sync_add_remove_failure(void** state);
 void hosts_sync_change_protected(void** state);

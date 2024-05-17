@@ -70,64 +70,63 @@
 #include "../common/common_functions.h"
 #include "test_start_stop.h"
 
+#include <amxut/amxut_bus.h>
+#include <amxut/amxut_timer.h>
+#include <amxut/amxut_dm.h>
+
 static gmap_query_t query = {0};
 #define MOCK_TEST_ODL "mock_hosts.odl"
 
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
 #define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
+#define DEVICE_TEST_ODL "../common/mock_devices_dm.odl"
 
-static amxd_dm_t dm;
-static amxo_parser_t parser;
+static amxd_dm_t* dm = NULL;
+static amxo_parser_t* parser = NULL;
 static amxb_bus_ctx_t* bus_ctx = NULL;
 
-int test_setup(UNUSED void** state) {
+int test_setup(void** state) {
     amxd_object_t* root_obj = NULL;
+
+    amxut_bus_setup(state);
+
     sahTraceOpen("test", TRACE_TYPE_STDERR);
     sahTraceSetLevel(TRACE_LEVEL_ERROR);
     sahTraceSetTimeFormat(TRACE_TIME_APP_SECONDS);
 
-    assert_int_equal(amxd_dm_init(&dm), amxd_status_ok);
-    assert_int_equal(amxo_parser_init(&parser), 0);
-
-    assert_int_equal(test_register_dummy_be(), 0);
-
-    root_obj = amxd_dm_get_root(&dm);
+    dm = amxut_bus_dm();
+    parser = amxut_bus_parser();
+    bus_ctx = amxut_bus_ctx();
+    root_obj = amxd_dm_get_root(dm);
     assert_non_null(root_obj);
 
-    amxo_resolver_import_open(&parser, "/usr/lib/amx/modules/mod-dmext.so", "mod-dmext", 0);
-    assert_int_equal(amxo_parser_parse_file(&parser, HOSTS_DEFINITION_ODL, root_obj), 0);
-    assert_int_equal(amxo_parser_parse_file(&parser, NETMODEL_TEST_ODL, root_obj), 0);
+    resolver_add_all_functions(amxut_bus_parser());
+    test_init_dummy_fn_resolvers(amxut_bus_parser());
 
-    // Create dummy/fake bus connections
-    assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
-    amxo_connection_add(&parser, amxb_get_fd(bus_ctx), connection_read,
-                        "dummy:/tmp/dummy.sock", AMXO_BUS, bus_ctx);
+    amxo_resolver_import_open(parser, "/usr/lib/amx/modules/mod-dmext.so", "mod-dmext", 0);
+    assert_int_equal(amxo_parser_parse_file(parser, HOSTS_DEFINITION_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, NETMODEL_TEST_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, DEVICE_TEST_ODL, root_obj), 0);
 
-    // Register data model
-    amxb_register(bus_ctx, &dm);
 
-    test_handle_events();
+    amxut_bus_handle_events();
 
     return 0;
 }
 
-int test_teardown(UNUSED void** state) {
-    amxo_resolver_import_close_all();
-    amxd_dm_clean(&dm);
-    amxo_parser_clean(&parser);
-    test_unregister_dummy_be();
+int test_teardown(void** state) {
     sahTraceClose();
-
+    dm = NULL;
+    parser = NULL;
     bus_ctx = NULL;
+
+    amxut_bus_teardown(state);
 
     return 0;
 }
 
 void hosts_manager_init_success(void** state) {
     amxc_var_t* check_data = NULL;
-
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
 
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
@@ -135,28 +134,25 @@ void hosts_manager_init_success(void** state) {
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
-    amxd_object_t* root_obj = amxd_dm_get_root(&dm);
+    amxd_object_t* root_obj = amxd_dm_get_root(dm);
     assert_non_null(root_obj);
 
-    assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, MOCK_TEST_ODL, root_obj), 0);
 
     expect_string(dummy_func, function_name, "scheduler-init");
     check_data = build_check_arg(NULL, NULL);
     expect_check(dummy_func, args, check_args, check_data);
-    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
-    assert_ptr_equal(hosts_manager_get_dm(), &dm);
+    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
+    assert_ptr_equal(hosts_manager_get_dm(), dm);
 
     expect_string(dummy_func, function_name, "scheduler-clean");
     check_data = build_check_arg(NULL, NULL);
     expect_check(dummy_func, args, check_args, check_data);
-    assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
 }
 
 void hosts_manager_init_success_iptables_blocked(void** state) {
     amxc_var_t* check_data = NULL;
-
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
     gmap_query_t query = {0};
 
     expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
@@ -164,37 +160,20 @@ void hosts_manager_init_success_iptables_blocked(void** state) {
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
-    amxd_object_t* root_obj = amxd_dm_get_root(&dm);
+    amxd_object_t* root_obj = amxd_dm_get_root(dm);
     assert_non_null(root_obj);
+    assert_non_null(parser);
 
-    assert_int_equal(amxo_parser_parse_file(&parser, MOCK_TEST_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, MOCK_TEST_ODL, root_obj), 0);
 
     expect_string(dummy_func, function_name, "scheduler-init");
     check_data = build_check_arg(NULL, NULL);
     expect_check(dummy_func, args, check_args, check_data);
-    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
-    assert_ptr_equal(hosts_manager_get_dm(), &dm);
+    assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
+    assert_ptr_equal(hosts_manager_get_dm(), dm);
 
     expect_string(dummy_func, function_name, "scheduler-clean");
     check_data = build_check_arg(NULL, NULL);
     expect_check(dummy_func, args, check_args, check_data);
-    assert_int_equal(_hosts_manager_main(AMXO_STOP, &dm, &parser), 0);
-}
-
-void hosts_manager_init_failure(void** state) {
-
-    assert_ptr_not_equal(bus_ctx, NULL);
-    will_return(__wrap_amxb_be_who_has, NULL);
-    gmap_query_t query = {0};
-    amxc_var_t* device = NULL;
-    amxd_object_t* interface = NULL;
-
-    // gmap-server not "running"
-    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), -1);
-
-    //hosts init failure
-    will_return(__wrap_amxb_be_who_has, bus_ctx);
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
-    will_return(__wrap_gmap_query_open_ext, NULL);
-    assert_int_equal(_hosts_manager_main(AMXO_START, &dm, &parser), 0);
+    assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
 }

@@ -117,6 +117,9 @@ void _ac_event_schedule_added(const char* const event_name,
 void _ac_event_schedule_changed(const char* const event_name,
                                 const amxc_var_t* const event_data,
                                 void* const priv);
+void _ac_event_scheduleref_changed(const char* const event_name,
+                                   const amxc_var_t* const event_data,
+                                   void* const priv);
 void _ac_event_schedule_removed(const char* const event_name,
                                 const amxc_var_t* const event_data,
                                 void* const priv);

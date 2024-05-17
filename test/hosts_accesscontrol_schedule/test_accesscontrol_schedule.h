@@ -79,6 +79,8 @@ void hosts_can_add_schedule_with_empty_starttime_for_other_day(void** state);
 void hosts_can_start_schedule_with_empty_starttime(void** state);
 void hosts_can_stop_schedule_with_empty_starttime(void** state);
 void hosts_can_start_other_schedule_with_empty_starttime(void** state);
+void hosts_ignore_schedule_since_schedule_ref_present(void** state);
+void hosts_start_schedule_since_schedule_ref_is_removed(void** state);
 void hosts_add_incative_host_for_active_schedule_with_empty_starttime(void** state);
 void hosts_activate_host_for_active_schedule_with_empty_starttime(void** state);
 void hosts_can_change_schedule_with_empty_starttime(void** state);

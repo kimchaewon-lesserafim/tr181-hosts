@@ -1,0 +1,29 @@
+%define {
+    object Schedules {
+        bool Enable = true;
+        object Schedule[] {
+            string Alias = "";
+            bool Enable = false;
+            string Status  = "Disabled";
+            csv_string Day = "Monday";
+            string StartTime = "";
+            uint32 Duration = 0;
+            bool InverseMode = false;
+            uint32 TimeLeft = 0;
+        }
+    }
+}
+
+%populate {
+    object Schedules {
+        object Schedule {
+            instance add("test") {
+                parameter Alias = "test";
+                parameter Enable = true;
+                parameter Day = "Saturday,Sunday";
+                parameter StartTime = "09:30";
+                parameter Duration = 7200;
+            }
+        }
+    }
+}

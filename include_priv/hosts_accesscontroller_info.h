@@ -63,6 +63,7 @@ extern "C"
 #include <amxc/amxc.h>
 #include <amxp/amxp.h>
 #include <amxd/amxd_object.h>
+#include <schedules/schedule.h>
 
 #include "gmap/gmap_query.h"
 
@@ -76,6 +77,10 @@ typedef struct host_ac_info {
     amxc_var_t* lan_devices_ht;         // htable of matching hosts -> dev_key:phys_address
     time_tracker_t* tr;                 // timer tracker for the activated scheduler -> should only have one scheduler active at the time to avoid race condition. Plugin doesn't support check of overlapping scheduler
     bool zombie;                        // the object is in the process to be destroyed
+
+    // Only used for ScheduleRef:
+    schedule_t* schedule;
+    schedule_status_t schedule_status;
 } host_ac_info_t;
 
 host_ac_info_t* host_ac_info_create(amxd_object_t* host_ac);

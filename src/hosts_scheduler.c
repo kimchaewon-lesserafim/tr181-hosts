@@ -170,6 +170,9 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxm_module_add_function(mod, "ac-start-interval", hosts_accesscontroller_start_interval_wrapper);
     amxm_module_add_function(mod, "ac-end-interval", hosts_accesscontroller_end_interval_wrapper);
 
+    // Init Library for ScheduleRef
+    schedule_initialize();
+
 exit:
     amxc_string_clean(&mod_path);
     amxc_var_clean(&lcontrollers);
@@ -190,6 +193,8 @@ int hosts_scheduler_clean(void) {
 
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-clean", &var, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-clean from '%s' failed", scheduler.controller);
+
+    schedule_cleanup();
 
     scheduler.host_dm = NULL;
     scheduler.parser = NULL;

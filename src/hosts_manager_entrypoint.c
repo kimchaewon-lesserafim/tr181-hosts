@@ -74,8 +74,7 @@ amxo_parser_t* hosts_manager_get_parser(void) {
     return hosts_parser;
 }
 
-int _hosts_manager_main(int reason, UNUSED amxd_dm_t* dm,
-                        UNUSED amxo_parser_t* parser) {
+int _hosts_manager_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser) {
     int rv = 0;
 
     SAH_TRACEZ_INFO(ME, "Hosts manager Called");

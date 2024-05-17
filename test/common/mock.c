@@ -87,12 +87,6 @@ void __wrap_gmap_query_close(gmap_query_t* query) {
     check_expected(query);
 }
 
-amxb_bus_ctx_t* __wrap_amxb_be_who_has(UNUSED const char* object_path) {
-    amxb_bus_ctx_t* rv = NULL;
-    rv = (amxb_bus_ctx_t*) mock();
-    return rv;
-}
-
 int __wrap_system(const char* __command) {
     check_expected(__command);
     printf("System CALL: %s \n", __command);

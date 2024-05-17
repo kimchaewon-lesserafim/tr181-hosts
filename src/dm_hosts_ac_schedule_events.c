@@ -67,6 +67,38 @@
 
 #define ME "hosts-dm-ac"
 
+static bool schedule_ref_used(amxd_object_t* ac_obj) {
+    bool res = false;
+    const char* schedule_ref = NULL;
+
+    when_null(ac_obj, exit);
+
+    schedule_ref = GET_CHAR(amxd_object_get_param_value(ac_obj, "ScheduleRef"), NULL);
+    res = !str_empty(schedule_ref);
+
+exit:
+    return res;
+}
+
+static void schedule_updated_cb(schedule_status_t new_status, void* userdata) {
+    host_ac_info_t* info = NULL;
+
+    when_null(userdata, exit);
+    info = (host_ac_info_t*) userdata;
+    when_null(info, exit);
+
+    if(info->schedule_status != new_status) {
+        info->schedule_status = new_status;
+
+        amxc_var_for_each(entry, info->lan_devices_ht) {
+            hosts_accesscontrol_enforce(info->obj, amxc_var_key(entry), GET_CHAR(entry, NULL));
+        }
+    }
+
+exit:
+    return;
+}
+
 void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
                               const amxc_var_t* const event_data,
                               UNUSED void* const priv) {
@@ -83,6 +115,8 @@ void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
     info = (host_ac_info_t*) ac_obj->priv;
     when_null_trace(info, exit, ERROR, "No private data given for access control");
     when_null_trace(info->lan_devices_ht, exit, ERROR, "No devices attached to the access control object");
+    when_true_trace(schedule_ref_used(ac_obj), exit, WARNING, "Not using Schedule since ScheduleRef is filled in");
+
     // if enabled block by default, timer will reverse if needed
     if(amxd_object_get_value(bool, schedule_obj, "Enable", NULL)) {
         amxc_var_for_each(entry, info->lan_devices_ht) {
@@ -91,6 +125,67 @@ void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
     }
 
     hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
+exit:
+    return;
+}
+
+void _ac_event_scheduleref_changed(UNUSED const char* const event_name,
+                                   const amxc_var_t* const event_data,
+                                   UNUSED void* const priv) {
+    const char* old_schedule_ref = NULL;
+    const char* new_schedule_ref = NULL;
+    amxd_object_t* ac_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
+    host_ac_info_t* info = NULL;
+
+    when_null(event_data, exit);
+    when_null(ac_obj, exit);
+    old_schedule_ref = GETP_CHAR(event_data, "parameters.ScheduleRef.from");
+    new_schedule_ref = GETP_CHAR(event_data, "parameters.ScheduleRef.to");
+
+    info = (host_ac_info_t*) ac_obj->priv;
+    when_null(info, exit);
+
+    if(str_empty(old_schedule_ref) && !str_empty(new_schedule_ref)) {
+        // Remove schedules
+        amxd_object_for_each(instance, schedule_it, amxd_object_findf(ac_obj, ".Schedule.")) {
+            amxd_object_t* schedule_obj = amxc_container_of(schedule_it, amxd_object_t, it);
+            hosts_scheduler_remove_ac_schedule(ac_obj, GET_CHAR(amxd_object_get_param_value(schedule_obj, "Alias"), NULL));
+        }
+
+        // Start using ScheduleRef parameter
+        info->schedule = schedule_open(new_schedule_ref, schedule_updated_cb, (void*) info);
+    } else if(!str_empty(old_schedule_ref) && str_empty(new_schedule_ref)) {
+        // Stop using ScheduleRef parameter
+        schedule_close(&info->schedule);
+
+        // Add schedules
+        amxd_object_for_each(instance, schedule_it, amxd_object_findf(ac_obj, ".Schedule.")) {
+            amxd_object_t* schedule_obj = amxc_container_of(schedule_it, amxd_object_t, it);
+            const char* schedule_id = amxd_object_get_name(schedule_obj, AMXD_OBJECT_NAMED);
+
+            if((info->tr != NULL) && (schedule_id != NULL) && (info->tr->schedule_id != NULL) && (strcmp(info->tr->schedule_id, schedule_id) == 0)) {
+                SAH_TRACEZ_INFO(ME, "Current active flex time schedule changed for '%s'", schedule_id);
+                amxp_timer_delete(&info->tr->timer);
+                free(info->tr->schedule_id);
+                free(info->tr);
+                info->tr = NULL;
+            }
+
+            // if enabled block by default, timer will reverse if needed
+            if(amxd_object_get_value(bool, schedule_obj, "Enable", NULL)) {
+                amxc_var_for_each(entry, info->lan_devices_ht) {
+                    when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+                }
+            }
+
+            hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
+        }
+
+    } else {
+        schedule_close(&(info->schedule));
+        info->schedule = schedule_open(new_schedule_ref, schedule_updated_cb, (void*) info);
+    }
+
 exit:
     return;
 }
@@ -109,6 +204,7 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
 
     info = (host_ac_info_t*) ac_obj->priv;
     when_null(info, exit);
+    when_true_trace(schedule_ref_used(ac_obj), exit, WARNING, "Not using Schedule since ScheduleRef is filled in");
     tr = info->tr;
 
     // When the duration is changed of the current active flex time schedule
@@ -117,8 +213,7 @@ void _ac_event_schedule_changed(UNUSED const cstring_t const event_name,
     // adapted, it will be removed and re-added.
     // Should only be done when the duration changes, but for code simplicity it is
     // easier to just remove the schedule and re-add it.
-    if((tr != NULL) && (schedule_id != NULL) && (tr->schedule_id != NULL) &&
-       (strcmp(tr->schedule_id, schedule_id) == 0)) {
+    if((tr != NULL) && (schedule_id != NULL) && (tr->schedule_id != NULL) && (strcmp(tr->schedule_id, schedule_id) == 0)) {
         SAH_TRACEZ_INFO(ME, "Current active flex time schedule changed for '%s'", schedule_id);
         amxp_timer_delete(&tr->timer);
         free(tr->schedule_id);
@@ -150,6 +245,7 @@ void _ac_event_schedule_removed(UNUSED const cstring_t const event_name,
     info = (host_ac_info_t*) ac_obj->priv;
     when_null(info, exit);
     when_null(info->lan_devices_ht, exit);
+    when_true_trace(schedule_ref_used(ac_obj), exit, WARNING, "Not using Schedule since ScheduleRef is filled in");
 
     hosts_scheduler_remove_ac_schedule(ac_obj, schedule_id);
 

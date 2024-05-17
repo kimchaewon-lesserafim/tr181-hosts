@@ -168,6 +168,7 @@ host_ac_info_t* host_ac_info_create(amxd_object_t* host_ac) {
     amxc_var_set_type(info->lan_devices_ht, AMXC_VAR_ID_HTABLE);
     info->lan_devices_query = NULL;
     info->zombie = false;
+    info->schedule_status = SCHEDULE_STATUS_EMPTY;
 exit:
     return info;
 }
@@ -194,6 +195,8 @@ void host_ac_info_clear(host_ac_info_t* info) {
     amxc_var_delete(&(info->lan_devices_ht));
     info->lan_devices_ht = NULL;
     info->obj = NULL;
+
+    schedule_close(&(info->schedule));
     free(info);
 exit:
     return;

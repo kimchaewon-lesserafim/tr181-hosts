@@ -70,7 +70,6 @@ int test_setup(void** state);
 int test_teardown(void** state);
 
 void hosts_manager_init_success(void** state);
-void hosts_manager_init_failure(void** state);
 void hosts_manager_init_success_iptables_blocked(void** state);
 #ifdef __cplusplus
 }

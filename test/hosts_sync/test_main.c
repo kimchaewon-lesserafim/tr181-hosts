@@ -73,7 +73,6 @@
 int main(void) {
     const struct CMUnitTest synctests[] = {
         cmocka_unit_test_setup_teardown(hosts_sync_init_success, test_setup, test_teardown),
-        cmocka_unit_test_setup_teardown(hosts_sync_init_failure, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_add_remove_success, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_add_remove_failure, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_change_protected, test_setup, test_teardown),

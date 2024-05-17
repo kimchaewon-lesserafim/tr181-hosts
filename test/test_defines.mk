@@ -15,21 +15,20 @@ CFLAGS += -Werror -Wall -Wextra -Wno-attributes\
 		  -fkeep-inline-functions -fkeep-static-functions \
 		  -Wno-format-nonliteral \
 		  $(shell pkg-config --cflags cmocka) -pthread \
-		  -Wno-unused-variable -Wno-unused-parameter
+		  -Wno-unused-variable -Wno-unused-parameter \
+		  -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500
 
 LDFLAGS += -fkeep-inline-functions -fkeep-static-functions \
 		   $(shell pkg-config --libs cmocka) \
 		   -lamxb -lamxc -lamxd -lamxm -lamxo -lamxp -lamxs\
-		   -lsahtrace -lgmap-client -lnetmodel \
-		   -ldl -lpthread
+		   -lsahtrace -lgmap-client -lnetmodel  -ltr181-schedules \
+		   -ldl -lpthread -lamxut
 
 WRAP_FUNC=-Wl,--wrap=
 
 MOCK_WRAP = gmap_query_open_ext	\
             gmap_query_close	\
 			system	\
-			amxc_ts_now	\
-			amxb_be_who_has \
 			gmap_device_clearTag \
 			gmap_device_setTag \
 			gmap_devices_findByMac
