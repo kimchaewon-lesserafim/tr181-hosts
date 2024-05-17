@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.8.0 - 2024-05-17(20:44:29 +0000)
+
+### New
+
+-  [tr181-hosts] Add AccessControl ScheduleRef
+
 ## Release v0.7.5 - 2024-05-10(06:54:50 +0000)
 
 ### Fixes
