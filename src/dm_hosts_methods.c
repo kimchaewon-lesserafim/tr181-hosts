@@ -53,6 +53,7 @@
 ****************************************************************************/
 
 #include <stdio.h>
+#include <string.h>
 #include <amxc/amxc.h>
 #include <amxp/amxp.h>
 #include <amxd/amxd_dm.h>
@@ -61,7 +62,7 @@
 #include <debug/sahtrace_macros.h>
 #include "hosts_manager.h"
 
-#define ME "hosts-scheduler"
+#define ME "hosts-mngr"
 
 amxd_status_t _RemoveInactiveDevices(UNUSED amxd_object_t* object,
                                      UNUSED amxd_function_t* func, amxc_var_t* args,
@@ -78,4 +79,59 @@ amxd_status_t _RemoveInactiveDevices(UNUSED amxd_object_t* object,
 
 exit:
     return status;
+}
+
+amxd_status_t _dm_read_stats(amxd_object_t* const object,
+                             amxd_param_t* param,
+                             amxd_action_t reason,
+                             UNUSED const amxc_var_t* const args,
+                             amxc_var_t* const retval,
+                             UNUSED void* priv) {
+    amxd_status_t ret = amxd_status_unknown_error;
+    amxc_var_t result;
+    amxc_var_t devicepath;
+    amxb_bus_ctx_t* ctx = NULL;
+    amxc_string_t path;
+    amxd_object_t* parent = NULL;
+    const char* prm = NULL;
+    int rv = 0;
+
+    amxc_var_init(&result);
+    amxc_var_init(&devicepath);
+    amxc_string_init(&path, 0);
+    when_true_status(reason != action_param_read, exit, ret = amxd_status_function_not_implemented);
+
+    parent = amxd_object_get_parent(object);
+    when_null_trace(parent, exit, ERROR, "Couldn't retreive parent node");
+    amxd_object_get_param(parent, "DeviceReference", &devicepath);
+
+    ctx = amxb_be_who_has("Devices");
+    when_null_trace(ctx, exit, ERROR, "gMap data model not found 'Devices.Device' - is gmap-server running?");
+    prm = amxd_param_get_name(param);
+    when_str_empty(prm, exit);
+    if(strcmp(prm, "RxBytes") == 0) {
+        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "BytesReceived");
+    } else if(strcmp(prm, "TxBytes") == 0) {
+        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "BytesSent");
+    } else if(strcmp(prm, "RxPackets") == 0) {
+        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "PacketsReceived");
+    } else if(strcmp(prm, "TxPackets") == 0) {
+        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "PacketsSent");
+    }
+
+    rv = amxb_get(ctx, amxc_string_get(&path, 0), 0, &result, 1);
+    if(rv != amxd_status_ok) {
+        SAH_TRACEZ_NOTICE(ME, "Couldn't retrieve Stats for Device: %s - is 'stats' tag present?", GET_CHAR(&devicepath, NULL));
+        amxc_var_set(uint64_t, retval, 0);
+    } else {
+        amxc_var_set(uint64_t, retval, amxc_var_dyncast(uint64_t, GETP_ARG(&result, "0.0.0")));
+    }
+    ret = amxd_status_ok;
+
+exit:
+    amxc_string_clean(&path);
+    amxc_var_clean(&devicepath);
+    amxc_var_clean(&result);
+
+    return ret;
 }
