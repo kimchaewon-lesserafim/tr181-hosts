@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.8.1 - 2024-06-12(15:09:33 +0000)
+
+### Other
+
+- [Hosts] Expose bandwidth statistics in the hosts data model
+
 ## Release v0.8.0 - 2024-05-17(20:44:29 +0000)
 
 ### New
