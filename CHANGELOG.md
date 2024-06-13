@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.8.2 - 2024-06-13(18:53:59 +0000)
+
+### Fixes
+
+- [tr181-hosts] Create the Alias parameter in Hosts.Host.{i}
+
 ## Release v0.8.1 - 2024-06-12(15:09:33 +0000)
 
 ### Other
