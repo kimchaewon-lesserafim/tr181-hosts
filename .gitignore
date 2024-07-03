@@ -11,3 +11,4 @@ openwrt/
 tags
 *.swp
 *.out
+odl/*_caps.odl

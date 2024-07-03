@@ -43,3 +43,5 @@ ACLDIR ?= /etc/acl
 DOCDIR ?= $(PREFIX)share/doc/hosts-manager
 PROCMONDIR ?= $(PREFIX)lib/processmonitor/scripts
 
+CONFIG_SAH_AMX_HOSTS-MANAGER_RUN_AS_USER ?= tr181_app
+CONFIG_SAH_AMX_HOSTS-MANAGER_RUN_AS_GROUP ?= tr181_app

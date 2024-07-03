@@ -22,15 +22,18 @@ endef
 all:
 	$(MAKE) -C mod-scheduler-amxp/src all
 	$(MAKE) -C src all
+	$(MAKE) -C odl all
 
 clean:
 	$(MAKE) -C mod-scheduler-amxp/src clean
 	$(MAKE) -C src clean
 	$(MAKE) -C test clean
 	$(MAKE) -C doc clean
+	$(MAKE) -C odl clean
 
 install: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager-definitions.odl $(DEST)/etc/amx/$(COMPONENT)/hosts-manager-definitions.odl
+	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_caps.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_caps.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(DEST)/etc/amx/tr181-device/extensions/01_device-hosts_mapping.odl
 	$(INSTALL) -d -m 0755 $(DEST)//etc/amx/$(COMPONENT)/$(COMPONENT)_defaults
 	$(INSTALL) -D -p -m 0644 odl/defaults.d/* $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_defaults/
@@ -46,6 +49,7 @@ install: all
 
 package: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-manager-definitions.odl
+	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_caps.odl $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_caps.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(PKGDIR)/etc/amx/tr181-device/extensions/01_device-hosts_mapping.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)//etc/amx/$(COMPONENT)/$(COMPONENT)_defaults
 	$(INSTALL) -D -p -m 0644 odl/defaults.d/* $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_defaults/

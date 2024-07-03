@@ -67,6 +67,9 @@ requires "NetModel.Intf.";
 requires "Devices.Config.global.";
 
 include "${definition_file}";
+#include "${name}_caps.odl";
+
+requires "Users.User.";
 
 %define {
     entry-point "${name}".hosts_manager_main;
