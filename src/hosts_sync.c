@@ -120,23 +120,29 @@ exit:
     return rv;
 }
 
-static int hosts_create_object(amxc_string_t* aliaspath) {
+static int hosts_create_object(amxc_string_t* aliaspath, amxc_string_t* device_path) {
     int rv = 0;
     int host_index = 0;
     amxd_trans_t trans;
     amxd_object_t* hostobject = NULL;
+    amxd_object_t* device_object = NULL;
+    char* physaddr = NULL;
 
     amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
     /* 1. If there is already an existing object with DeviceReference equal to
      * aliaspath return its index */
     hostobject = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "Hosts.Host.[DeviceReference=='%s']", amxc_string_get(aliaspath, 0));
     when_not_null_status(hostobject, exit, host_index = amxd_object_get_index(hostobject));
 
     /* 2. Add it if not there */
+    device_object = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "%s", amxc_string_get(device_path, 0));
+    physaddr = amxd_object_get_cstring_t(device_object, "PhysAddress", NULL);
     amxd_trans_select_pathf(&trans, "Hosts.Host.");
     amxd_trans_add_inst(&trans, 0, NULL);
-    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_set_value(cstring_t, &trans, "DeviceReference", amxc_string_get(aliaspath, 0));
+    amxd_trans_set_value(cstring_t, &trans, "PhysAddress", physaddr);
 
     rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
     when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
@@ -147,6 +153,7 @@ static int hosts_create_object(amxc_string_t* aliaspath) {
     host_index = amxd_object_get_index(hostobject);
 
 exit:
+    free(physaddr);
     amxd_trans_clean(&trans);
     return host_index;
 }
@@ -182,7 +189,7 @@ static amxs_status_t sync_param_action_cb(UNUSED const amxs_sync_entry_t* entry,
     amxd_trans_set_param(&trans, amxc_var_key(params), params);
 
     rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
-    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i %s %s", rv, path, amxc_var_key(params));
     status = amxs_status_ok;
 exit:
     amxd_trans_clean(&trans);
@@ -461,7 +468,6 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxc_string_init(&protected, 0);
     amxc_string_setf(&protected, "%sProtected", prefix);
 
-    amxs_sync_ctx_add_new_param(ctx, "PhysAddress", "PhysAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
     amxs_sync_ctx_add_new_param(ctx, "Name", "HostName", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
     amxs_sync_ctx_add_new_param(ctx, "IPAddress", "IPAddress", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
 
@@ -595,10 +601,10 @@ int hosts_setup_object_sync(const cstring_t path) {
     amxc_string_setf(&aliaspath, "%s", path);
     index = hosts_get_device_index(&aliaspath);
     when_false_trace((index != 0), clean, ERROR, "Problem hosts_get_device_index - Index: %i", index);
-    host_index = hosts_create_object(&aliaspath);
+    amxc_string_setf(&indexpath, "Devices.Device.%i.", index);
+    host_index = hosts_create_object(&aliaspath, &indexpath);
     when_false_trace((host_index != 0), clean, ERROR, "Problem hosts_create_object - Host Index: %i", host_index);
 
-    amxc_string_setf(&indexpath, "Devices.Device.%i.", index);
     amxc_string_setf(&hostindexpath, "Hosts.Host.%i.", host_index);
 
     info->device_path = amxc_string_take_buffer(&aliaspath);

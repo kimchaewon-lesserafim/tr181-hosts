@@ -19,7 +19,7 @@
          *
          * * @version 1.0
           */
-        %persistent object Host[] {
+        %persistent %read-only object Host[] {
 
             /**
              * The number of entries in the Host table.
@@ -30,7 +30,7 @@
              * A non-volatile unique key used to reference this instance.
              * @version 1.0
              */
-            %persistent %unique %key string Alias {
+            %protected %persistent %unique %key string Alias {
                 on action validate call check_maximum_length 64;
             }
 
@@ -49,7 +49,7 @@
              * 
              * @version 1.0
              */
-            %unique %read-only string PhysAddress {
+            %unique %key string PhysAddress {
                 on action validate call check_maximum_length 64;
                 on action validate call is_valid_macaddr;
             }
@@ -122,7 +122,7 @@
              */
             %read-only string InterfaceType = "Other" {
                 on action validate call check_enum
-                    ["Ethernet", "Ghn", "HPNA", "HomePlug", "MoCA", "UPA", "Wi-Fi", "Other"];
+                    ["Ethernet", "G.hn", "HPNA", "HomePlug", "MoCA", "UPA", "Wi-Fi", "Other"];
             }
 
             /**
@@ -167,7 +167,7 @@
              *
              * @version 1.0
              */
-            object IPv4Address[] {
+            %read-only object IPv4Address[] {
 
                 counted with IPv4AddressNumberOfEntries;
 
@@ -176,7 +176,7 @@
                  *
                  * @version 1.0
                  */
-                %read-only string IPAddress {
+                %unique %key string IPAddress {
                     on action validate call check_maximum_length 15;
                     on action validate call is_valid_ipv4;
                 }
@@ -187,7 +187,7 @@
              * via the DHCPClient reference.
              * At most one entry in this table can exist with a given value for IPAddress.
              */
-            object IPv6Address[] {
+            %read-only object IPv6Address[] {
 
                 counted with IPv6AddressNumberOfEntries;
 
@@ -196,7 +196,7 @@
                  *
                  * @version 1.0
                  */
-                %read-only string IPAddress {
+                %unique %key string IPAddress {
                     on action validate call check_maximum_length 45;
                     on action validate call is_valid_ipv6;
                 }
@@ -214,7 +214,7 @@
                  *
                  * @version 1.0
                  */
-                %volatile %read-only uint64 RxBytes {
+                %volatile %read-only uint64 BytesReceived {
                     on action read call dm_read_stats;
                 }
 
@@ -224,7 +224,7 @@
                  *
                  * @version 1.0
                  */
-                %volatile %read-only uint64 TxBytes {
+                %volatile %read-only uint64 BytesSent {
                     on action read call dm_read_stats;
                 }
 
@@ -234,7 +234,7 @@
                  *
                  * @version 1.0
                  */
-                %volatile %read-only uint64 RxPackets {
+                %volatile %read-only uint64 PacketsReceived {
                     on action read call dm_read_stats;
                 }
 
@@ -244,7 +244,7 @@
                  *
                  * @version 1.0
                  */
-                %volatile %read-only uint64 TxPackets {
+                %volatile %read-only uint64 PacketsSent {
                     on action read call dm_read_stats;
                 }
             }

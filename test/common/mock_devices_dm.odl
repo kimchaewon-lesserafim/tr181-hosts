@@ -41,18 +41,21 @@ object Devices {
             parameter Active=true;
             parameter Index=2;
             parameter InterfaceName="ethIntf-ETH2";
+            parameter PhysAddress="80:E8:2C:2E:7D:89";
         }
         instance add(3, 'ID-c434b692-66e3-42a8-8c03-5e99a7089d13', 'Alias' = "ID-c434b692-66e3-42a8-8c03-5e99a7089d13") {
             parameter Key="ID-c434b692-66e3-42a8-8c03-5e99a7089d13";
             parameter Active=true;
             parameter Index=3;
             parameter InterfaceName="";
+            parameter PhysAddress="80:E8:2C:2E:7D:88";
         }
         instance add(4, 'ID-c434b692-66e3-42a8-8c03-5e99a7089d14', 'Alias' = "ID-c434b692-66e3-42a8-8c03-5e99a7089d14") {
             parameter Key = "ID-c434b692-66e3-42a8-8c03-5e99a7089d14";
             parameter Active = true;
             parameter Index = 4;
             parameter Layer1Interface = "Device.WiFi.SSID.1.";
+            parameter PhysAddress="80:E8:2C:2E:7D:87";
             object SSWSta {
                 parameter AssociatedDevice = "Device.WiFi.AccessPoint.1.AssociatedDevice.1.";
             }
