@@ -125,11 +125,13 @@ static int hosts_create_object(amxc_string_t* aliaspath, amxc_string_t* device_p
     int host_index = 0;
     amxd_trans_t trans;
     amxd_object_t* hostobject = NULL;
-    amxd_object_t* device_object = NULL;
-    char* physaddr = NULL;
+    const char* physaddr = NULL;
+    amxb_bus_ctx_t* ctx = NULL;
+    amxc_var_t ret;
 
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxc_var_init(&ret);
 
     /* 1. If there is already an existing object with DeviceReference equal to
      * aliaspath return its index */
@@ -137,8 +139,12 @@ static int hosts_create_object(amxc_string_t* aliaspath, amxc_string_t* device_p
     when_not_null_status(hostobject, exit, host_index = amxd_object_get_index(hostobject));
 
     /* 2. Add it if not there */
-    device_object = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "%s", amxc_string_get(device_path, 0));
-    physaddr = amxd_object_get_cstring_t(device_object, "PhysAddress", NULL);
+    ctx = amxb_be_who_has("Devices.Device.");
+    when_null_trace(ctx, exit, ERROR, "No context found for Devices.Device.");
+    rv = amxb_get(ctx, amxc_string_get(device_path, 0), 0, &ret, 5);
+    when_failed_trace(rv, exit, ERROR, "Cannot get MAC address %s", amxc_string_get(device_path, 0));
+    physaddr = GETP_CHAR(&ret, "0.0.PhysAddress");
+    when_str_empty_trace(physaddr, exit, ERROR, "Fetched MAC address is empty : %s", amxc_string_get(device_path, 0));
     amxd_trans_select_pathf(&trans, "Hosts.Host.");
     amxd_trans_add_inst(&trans, 0, NULL);
     amxd_trans_set_value(cstring_t, &trans, "DeviceReference", amxc_string_get(aliaspath, 0));
@@ -151,10 +157,9 @@ static int hosts_create_object(amxc_string_t* aliaspath, amxc_string_t* device_p
     when_null_trace(hostobject, exit, ERROR, "Problem amxd_dm_findf ");
 
     host_index = amxd_object_get_index(hostobject);
-
 exit:
-    free(physaddr);
     amxd_trans_clean(&trans);
+    amxc_var_clean(&ret);
     return host_index;
 }
 
