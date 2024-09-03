@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.3 - 2024-09-03(07:36:51 +0000)
+
+### Other
+
+- - TR-181: Device.Hosts data model issues 19.03.2024
+
 ## Release v0.9.2 - 2024-09-02(07:00:40 +0000)
 
 ### Other
