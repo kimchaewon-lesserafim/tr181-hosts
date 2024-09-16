@@ -108,12 +108,13 @@ static int hosts_delete_object(int index) {
     int rv = 0;
 
     amxd_trans_init(&trans);
-    amxd_trans_select_pathf(&trans, "Hosts.Host.");
-    amxd_trans_del_inst(&trans, index, NULL);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
 
+    amxd_trans_select_pathf(&trans, "Hosts.Host.");
+    amxd_trans_del_inst(&trans, index, NULL);
+
     rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
-    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i for host %d", rv, index);
 
 exit:
     amxd_trans_clean(&trans);
