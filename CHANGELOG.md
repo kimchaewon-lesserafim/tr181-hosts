@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.4 - 2024-09-16(15:02:41 +0000)
+
+### Other
+
+- - Hosts.Hosts instance is not deleted after Devices.destroyDevice
+
 ## Release v0.9.3 - 2024-09-03(07:36:51 +0000)
 
 ### Other
