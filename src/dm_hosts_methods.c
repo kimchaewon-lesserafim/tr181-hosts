@@ -109,16 +109,7 @@ amxd_status_t _dm_read_stats(amxd_object_t* const object,
     when_null_trace(ctx, exit, ERROR, "gMap data model not found 'Devices.Device' - is gmap-server running?");
     prm = amxd_param_get_name(param);
     when_str_empty(prm, exit);
-    if(strcmp(prm, "RxBytes") == 0) {
-        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "BytesReceived");
-    } else if(strcmp(prm, "TxBytes") == 0) {
-        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "BytesSent");
-    } else if(strcmp(prm, "RxPackets") == 0) {
-        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "PacketsReceived");
-    } else if(strcmp(prm, "TxPackets") == 0) {
-        amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), "PacketsSent");
-    }
-
+    amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), prm);
     rv = amxb_get(ctx, amxc_string_get(&path, 0), 0, &result, 1);
     if(rv != amxd_status_ok) {
         SAH_TRACEZ_NOTICE(ME, "Couldn't retrieve Stats for Device: %s - is 'stats' tag present?", GET_CHAR(&devicepath, NULL));
