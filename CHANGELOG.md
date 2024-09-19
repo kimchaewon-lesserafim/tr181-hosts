@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.5 - 2024-09-19(16:55:24 +0000)
+
+### Other
+
+- Bandwidth Monitoring upload and download data is displaying all zeros for the connected devices in LAN
+
 ## Release v0.9.4 - 2024-09-16(15:02:41 +0000)
 
 ### Other
