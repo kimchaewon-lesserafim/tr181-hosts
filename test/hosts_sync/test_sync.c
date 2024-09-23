@@ -330,9 +330,9 @@ void hosts_sync_wifi_device(void** state) {
     host = amxd_dm_findf(dm, "Hosts.Host.1.");
     assert_non_null(host);
 
-    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer1Interface"), NULL), "Device.WiFi.SSID.1.");
-    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer3Interface"), NULL), "Device.IP.Interface.3.");
-    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL), "Device.WiFi.AccessPoint.1.AssociatedDevice.1.");
+    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer1Interface"), NULL), "Device.WiFi.SSID.1");
+    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer3Interface"), NULL), "Device.IP.Interface.3");
+    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL), "Device.WiFi.AccessPoint.1.AssociatedDevice.1");
 
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", NULL, gmap_query_expression_stop_matching);
 
