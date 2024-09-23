@@ -83,6 +83,7 @@
              * @version 1.0
              */
             %read-only string AssociatedDevice {
+                on action write call set_object_ref_simple;
                 on action validate call check_maximum_length 256;
             }
 
@@ -93,6 +94,7 @@
              * @version 1.0
              */
             %read-only string Layer1Interface {
+                on action write call set_object_ref_simple;
                 on action validate call check_maximum_length 256;
             }
 
@@ -104,6 +106,7 @@
              * @version 1.0
              */
             %read-only string Layer3Interface {
+                on action write call set_object_ref_simple;
                 on action validate call check_maximum_length 256;
             }
 
@@ -133,6 +136,7 @@
             %read-only string HostName {
                 on action validate call check_maximum_length 256;
             }
+
             /**
              * Whether or not the host is currently present on the LAN. The method of presence detection is a local matter to the CPE.
              * 
