@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.6 - 2024-09-30(07:53:31 +0000)
+
+### Other
+
+- - [Terminating dot][tr181] fix Hosts
+
 ## Release v0.9.5 - 2024-09-19(16:55:24 +0000)
 
 ### Other
