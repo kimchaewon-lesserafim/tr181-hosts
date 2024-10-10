@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.7 - 2024-10-10(15:06:35 +0000)
+
+### Other
+
+- IPv4Address and IPv6Address instance not populated
+
 ## Release v0.9.6 - 2024-09-30(07:53:31 +0000)
 
 ### Other
