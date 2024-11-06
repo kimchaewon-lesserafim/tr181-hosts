@@ -620,6 +620,7 @@ int hosts_setup_object_sync(const cstring_t path) {
     when_failed_trace(rv, clean, ERROR, "Problem amxc_llist_append - %i", rv);
 
     amxs_sync_ctx_new(&ctx, amxc_string_get(&indexpath, 0), info->host_path, AMXS_SYNC_ONLY_A_TO_B);
+    amxs_sync_ctx_set_local_dm(ctx, NULL, hosts_manager_get_dm());
     when_null_trace(ctx, clean, ERROR, "Problem creating Sync");
     hosts_set_sync_parameters(ctx);
     rv = amxs_sync_ctx_start_sync(ctx);

@@ -171,7 +171,7 @@
              *
              * @version 1.0
              */
-            object IPv4Address[] {
+            %read-only object IPv4Address[] {
 
                 counted with IPv4AddressNumberOfEntries;
 
@@ -191,7 +191,7 @@
              * via the DHCPClient reference.
              * At most one entry in this table can exist with a given value for IPAddress.
              */
-            object IPv6Address[] {
+            %read-only object IPv6Address[] {
 
                 counted with IPv6AddressNumberOfEntries;
 
