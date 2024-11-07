@@ -80,6 +80,8 @@
 #define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
 
+#define HOSTS_QUERY_EXPRESSION "lan and not self and physical and .Master==\"\""
+
 static amxd_dm_t* dm = NULL;
 static amxo_parser_t* parser = NULL;
 static amxb_bus_ctx_t* bus_ctx = NULL;
@@ -135,7 +137,7 @@ int test_teardown(UNUSED void** state) {
 void hosts_sync_init_success(void** state) {
     gmap_query_t query = {0};
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
@@ -153,7 +155,7 @@ void hosts_sync_add_remove_success(void** state) {
     char* dhcp_path = NULL;
 
     amxd_object_t* interface = NULL;
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
@@ -177,7 +179,7 @@ void hosts_sync_add_remove_failure(void** state) {
     amxc_var_t* device = NULL;
     amxd_object_t* interface = NULL;
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
@@ -202,7 +204,7 @@ void hosts_sync_change_protected(void** state) {
 
     assert_int_equal(_dummy_main(AMXO_STOP, dm, parser), 0);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext, &query);
 
     assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
@@ -250,7 +252,7 @@ void hosts_sync_tag_untag(void** state) {
 
     assert_int_equal(_dummy_main(AMXO_STOP, dm, parser), 0);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext, &query);
 
     /* Create a host object. Expect X_PRPL-COM_Protected parameter to be false */
@@ -319,7 +321,7 @@ void hosts_sync_wifi_device(void** state) {
     amxc_var_t* device = NULL;
     amxd_object_t* host = NULL;
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
@@ -370,7 +372,7 @@ void hosts_sync_config(void** state) {
     amxc_var_init(&devices_params);
     amxc_var_init(&hosts_params);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);

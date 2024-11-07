@@ -96,7 +96,7 @@ int test_setup(void** state) {
 
     amxut_bus_setup(state);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical");
+    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical and .Master==\"\"");
     will_return(__wrap_gmap_query_open_ext, &query);
 
     sahTraceOpen("test", TRACE_TYPE_STDERR);
