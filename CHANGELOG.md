@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.9 - 2024-11-07(16:29:57 +0000)
+
+### Other
+
+- Alternative devices in gmap cause duplicated hosts
+
 ## Release v0.9.8 - 2024-11-07(15:25:22 +0000)
 
 ### Other
