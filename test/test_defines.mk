@@ -27,6 +27,7 @@ LDFLAGS += -fkeep-inline-functions -fkeep-static-functions \
 WRAP_FUNC=-Wl,--wrap=
 
 MOCK_WRAP = gmap_query_open_ext	\
+            gmap_query_open_ext_2 \
             gmap_query_close	\
 			system	\
 			gmap_device_clearTag \

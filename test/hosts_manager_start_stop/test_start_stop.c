@@ -123,6 +123,7 @@ int test_teardown(void** state) {
     bus_ctx = NULL;
 
     amxut_bus_teardown(state);
+    amxo_resolver_import_close_all();
 
     return 0;
 }
@@ -131,8 +132,8 @@ void hosts_manager_init_success(void** state) {
     amxc_var_t* check_data = NULL;
     gmap_query_t query = {0};
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
@@ -157,8 +158,8 @@ void hosts_manager_init_success_iptables_blocked(void** state) {
     amxc_var_t* check_data = NULL;
     gmap_query_t query = {0};
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
 

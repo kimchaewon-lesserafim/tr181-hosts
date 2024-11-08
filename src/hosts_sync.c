@@ -509,7 +509,8 @@ static void hosts_try_open_gmap_query(UNUSED amxp_timer_t* timer, UNUSED void* p
     static int timeout = 1000;
     when_not_null(query, exit);
 
-    query = gmap_query_open_ext(HOSTS_QUERY_EXPRESSION, "Hosts", hosts_query_cb, NULL);
+    gmap_query_open_ext_2(&query, HOSTS_QUERY_EXPRESSION, "Hosts",
+                          GMAP_QUERY_IGNORE_DEVICE_UPDATED, hosts_query_cb, NULL);
     if(query == NULL) {
         if(timeout < 20000) {
             timeout = timeout * 2;
@@ -538,7 +539,7 @@ int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     when_null_trace(hosts_gmap_handles.ctx, exit, ERROR, "gMap data model not found 'Devices.Device' - is gmap-server running?");
 
     gmap_client_init(hosts_gmap_handles.ctx);
-    query = gmap_query_open_ext(HOSTS_QUERY_EXPRESSION, "Hosts", hosts_query_cb, NULL);
+    gmap_query_open_ext_2(&query, HOSTS_QUERY_EXPRESSION, "Hosts", GMAP_QUERY_IGNORE_DEVICE_UPDATED, hosts_query_cb, NULL);
     /* *** TEMPORARY WORKAROUND - SEE FUNCTION ABOVE THIS ONE *** */
     if(query == NULL) {
         amxp_timer_new(&retry_timer, hosts_try_open_gmap_query, NULL);
