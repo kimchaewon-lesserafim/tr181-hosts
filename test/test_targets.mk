@@ -1,7 +1,7 @@
 all: $(TARGET)
 
 run: $(TARGET) $(TARGET_MODULE)
-	set -o pipefail; valgrind --suppressions=../common/valgrind_dlopen.sup --leak-check=full --show-leak-kinds=all --exit-on-first-error=yes --keep-debuginfo=yes --error-exitcode=1 ./$< 2>&1 | tee -a $(OBJDIR)/unit_test_results.txt;
+	set -o pipefail; valgrind --leak-check=full --show-leak-kinds=all --exit-on-first-error=yes --keep-debuginfo=yes --error-exitcode=1 ./$< 2>&1 | tee -a $(OBJDIR)/unit_test_results.txt;
 
 $(TARGET): $(OBJECTS)
 	$(CC) -o $@ $(OBJECTS) $(LDFLAGS) -fprofile-arcs -ftest-coverage

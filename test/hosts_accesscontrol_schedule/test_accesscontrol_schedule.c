@@ -110,8 +110,8 @@ int test_setup(void** state) {
 
     amxut_bus_setup(state);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical and .Master==\"\"");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "lan and not self and physical and .Master==\"\"");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     sahTraceOpen("test", TRACE_TYPE_STDERR);
     sahTraceSetLevel(TRACE_LEVEL_ERROR);
@@ -139,8 +139,8 @@ int test_setup(void** state) {
     expect_check(dummy_func, args, check_args, check_data);
     assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:01','FF:FF:FF:FF:FF:FF')");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('80:E8:2C:2E:00:01','FF:FF:FF:FF:FF:FF')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     amxut_bus_handle_events();
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
@@ -167,6 +167,7 @@ int test_teardown(void** state) {
     parser = NULL;
     bus_ctx = NULL;
     amxut_bus_teardown(state);
+    amxo_resolver_import_close_all();
 
     return 0;
 }

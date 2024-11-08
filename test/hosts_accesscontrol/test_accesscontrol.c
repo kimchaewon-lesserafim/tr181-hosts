@@ -96,8 +96,8 @@ int test_setup(void** state) {
 
     amxut_bus_setup(state);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "lan and not self and physical and .Master==\"\"");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "lan and not self and physical and .Master==\"\"");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     sahTraceOpen("test", TRACE_TYPE_STDERR);
     sahTraceSetLevel(TRACE_LEVEL_ERROR);
@@ -142,6 +142,7 @@ int test_teardown(void** state) {
     parser = NULL;
     bus_ctx = NULL;
     amxut_bus_teardown(state);
+    amxo_resolver_import_close_all();
 
     return 0;
 }
@@ -169,8 +170,8 @@ void hosts_can_add_accesscontrol(void** state) {
 
     // 2. The add instance event should be handled and
     //    the tag "wanblock" should be removed from gmap for device 80:E8:2C:*:*:*
-    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:00','FF:FF:FF:00:00:00')");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('80:E8:2C:2E:00:00','FF:FF:FF:00:00:00')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     amxut_bus_handle_events();
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     //    the schedule module should be updated if needed.
@@ -221,8 +222,8 @@ void hosts_can_not_add_overlapping_accesscontrol(UNUSED void** state) {
     amxc_var_add_key(bool, &params, "Enable", true);
     amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Allow");
     assert_int_equal(amxb_add(bus_ctx, "Hosts.AccessControl.", 10, NULL, &params, &ret, 5), 0);
-    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('11:22:33:44:55:66','FF:FF:FF:FF:FF:FF')");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('11:22:33:44:55:66','FF:FF:FF:FF:FF:FF')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     amxut_bus_handle_events();
 
     ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:44:55:66'].");
@@ -250,8 +251,8 @@ void hosts_can_not_add_overlapping_accesscontrol(UNUSED void** state) {
     amxc_var_add_key(bool, &params, "Enable", true);
     amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Allow");
     assert_int_equal(amxb_add(bus_ctx, "Hosts.AccessControl.", 11, NULL, &params, &ret, 5), 0);
-    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('11:22:33:66:55:66','FF:FF:FF:FF:FF:FF')");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('11:22:33:66:55:66','FF:FF:FF:FF:FF:FF')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     amxut_bus_handle_events();
 
     ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '11:22:33:44:55:66'].");
@@ -303,8 +304,8 @@ void hosts_can_change_accesscontrol_policy(void** state) {
     // The change-event should be handled and
     // the tag "wanblock" should be added to gmap for device 80:E8:2C:*:*:*
     expect_value(__wrap_gmap_query_close, query, &query);
-    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:00','FF:FF:FF:00:00:00')");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('80:E8:2C:2E:00:00','FF:FF:FF:00:00:00')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     amxut_bus_handle_events();
 
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
@@ -385,8 +386,8 @@ void hosts_can_change_accesscontrol_physaddress(void** state) {
     mock_gmap_expect_clearTag("the_key_2", "wanblock", NULL, gmap_traverse_this);
 
     expect_value(__wrap_gmap_query_close, query, &query);
-    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:02','FF:FF:FF:00:00:00')");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('80:E8:2C:2E:00:02','FF:FF:FF:00:00:00')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     amxut_bus_handle_events();
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
     //    the schedule module should be updated if needed.
@@ -453,8 +454,8 @@ void hosts_can_enable_accesscontrol(void** state) {
     amxc_var_add_key(bool, &params, "Enable", true);
     assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:02'].", &params, &ret, 5), 0);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, "mac_in_mask('80:E8:2C:2E:00:02','FF:FF:FF:00:00:00')");
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('80:E8:2C:2E:00:02','FF:FF:FF:00:00:00')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     amxut_bus_handle_events();
     //    the schedule module should be updated if needed.
     expect_string(dummy_func, function_name, "scheduler-change-schedule");

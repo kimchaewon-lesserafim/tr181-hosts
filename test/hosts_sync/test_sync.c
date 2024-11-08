@@ -130,6 +130,7 @@ int test_teardown(UNUSED void** state) {
     bus_ctx = NULL;
 
     amxut_bus_teardown(state);
+    amxo_resolver_import_close_all();
 
     return 0;
 }
@@ -137,8 +138,8 @@ int test_teardown(UNUSED void** state) {
 void hosts_sync_init_success(void** state) {
     gmap_query_t query = {0};
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
@@ -155,8 +156,8 @@ void hosts_sync_add_remove_success(void** state) {
     char* dhcp_path = NULL;
 
     amxd_object_t* interface = NULL;
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
@@ -179,8 +180,8 @@ void hosts_sync_add_remove_failure(void** state) {
     amxc_var_t* device = NULL;
     amxd_object_t* interface = NULL;
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     expect_value(__wrap_gmap_query_close, query, &query);
 
@@ -204,8 +205,8 @@ void hosts_sync_change_protected(void** state) {
 
     assert_int_equal(_dummy_main(AMXO_STOP, dm, parser), 0);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL,
@@ -252,8 +253,8 @@ void hosts_sync_tag_untag(void** state) {
 
     assert_int_equal(_dummy_main(AMXO_STOP, dm, parser), 0);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
 
     /* Create a host object. Expect X_PRPL-COM_Protected parameter to be false */
     assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
@@ -321,8 +322,8 @@ void hosts_sync_wifi_device(void** state) {
     amxc_var_t* device = NULL;
     amxd_object_t* host = NULL;
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
@@ -372,8 +373,8 @@ void hosts_sync_config(void** state) {
     amxc_var_init(&devices_params);
     amxc_var_init(&hosts_params);
 
-    expect_string(__wrap_gmap_query_open_ext, expression, HOSTS_QUERY_EXPRESSION);
-    will_return(__wrap_gmap_query_open_ext, &query);
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
