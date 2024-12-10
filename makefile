@@ -74,11 +74,6 @@ doc:
 	$(MAKE) -C doc doc
 
 	$(eval ODLFILES += odl/hosts-manager-definitions.odl)
-	$(eval ODLFILES += odl/$(COMPONENT)_mapping.odl)
-	$(eval ODLFILES += odl/$(COMPONENT)_caps.odl)
-	$(eval ODLFILES += odl/hosts-manager.odl)
-	$(eval ODLFILES += odl/hosts-accesscontrol-definitions.odl)
-	$(eval ODLFILES += odl/hosts-definitions.odl)
 
 	mkdir -p output/xml
 	mkdir -p output/html
