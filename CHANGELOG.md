@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.11 - 2024-12-11(15:24:24 +0000)
+
+### Other
+
+- [TR181-Hosts][AccessControl] When the Time/date changes, the access schedules must be recalculated.
+
 ## Release v0.9.10 - 2024-11-08(12:44:51 +0000)
 
 ### Other
