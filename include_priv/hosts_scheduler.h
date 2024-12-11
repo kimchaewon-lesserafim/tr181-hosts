@@ -112,6 +112,9 @@ int hosts_scheduler_remove_ac_schedule(amxd_object_t* accesscontrol_object,
                                        const char* schedule_id);
 
 PRIVATE
+int hosts_recalculate_all_schedules(void);
+
+PRIVATE
 bool hosts_scheduler_is_flex_time(amxd_object_t* ac_sched_obj);
 
 PRIVATE

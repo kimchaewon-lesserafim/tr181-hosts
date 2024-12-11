@@ -134,3 +134,14 @@ exit:
     amxc_set_clean(&data.input_set);
     return status;
 }
+
+amxd_status_t _recalculateSchedules(UNUSED amxd_object_t* object,
+                                    UNUSED amxd_function_t* func,
+                                    UNUSED amxc_var_t* args,
+                                    UNUSED amxc_var_t* ret) {
+    amxd_status_t rc = amxd_status_ok;
+
+    rc = hosts_recalculate_all_schedules();
+
+    return rc;
+}

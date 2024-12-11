@@ -297,6 +297,22 @@ exit:
     return rv;
 }
 
+int scheduler_recalculate_schedule_amxp(UNUSED const char* function_name,
+                                        UNUSED amxc_var_t* args,
+                                        UNUSED amxc_var_t* ret) {
+    SAH_TRACEZ_INFO(ME, "Recalculating schedules");
+    int rv = 0;
+    amxc_htable_for_each(it, &ac_schedules) {
+        ac_schedule_t* ac_schedule = amxc_htable_it_get_data(it, ac_schedule_t, it);
+        SAH_TRACEZ_INFO(ME, "Recalculate schedules for %s", amxc_htable_it_get_key(it));
+        rv = amxp_scheduler_update(&ac_schedule->scheduler);
+        if(rv != 0) {
+            break;
+        }
+    }
+    return rv;
+}
+
 static AMXM_CONSTRUCTOR scheduler_amxp_start(void) {
     amxm_module_t* mod = NULL;
     amxm_shared_object_t* so = amxm_so_get_current();
@@ -308,6 +324,7 @@ static AMXM_CONSTRUCTOR scheduler_amxp_start(void) {
     amxm_module_add_function(mod, "scheduler-change-schedule", scheduler_add_or_change_schedule_amxp);
     amxm_module_add_function(mod, "scheduler-remove-schedule", scheduler_remove_schedule_amxp);
     amxm_module_add_function(mod, "scheduler-check-schedule", scheduler_check_schedule_amxp);
+    amxm_module_add_function(mod, "scheduler-recalculate-schedule", scheduler_recalculate_schedule_amxp);
 
     // initialize htable with schedules - start with pre-allocating 10 buckets
     // if more are needed the htable will grow

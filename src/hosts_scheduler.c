@@ -58,6 +58,7 @@
 #include "hosts_scheduler.h"
 #include "hosts_accesscontroller.h"
 #include "hosts_accesscontroller_info.h"
+#include "hosts_time_sync.h"
 
 #include <amxm/amxm.h>
 #include <amxd/amxd_dm.h>
@@ -169,6 +170,9 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxm_module_register(&mod, NULL, "host-scheduler");
     amxm_module_add_function(mod, "ac-start-interval", hosts_accesscontroller_start_interval_wrapper);
     amxm_module_add_function(mod, "ac-end-interval", hosts_accesscontroller_end_interval_wrapper);
+
+    //Wait for Time.Status to get to Synchronized
+    wait_for_time();
 
     // Init Library for ScheduleRef
     schedule_initialize();
@@ -344,6 +348,24 @@ int hosts_scheduler_remove_ac_schedule(amxd_object_t* ac_obj,
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-remove-schedule", &args, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-remove-schedule from '%s' failed", scheduler.controller);
+
+exit:
+    amxc_var_clean(&ret);
+    amxc_var_clean(&args);
+
+    return rv;
+}
+
+int hosts_recalculate_all_schedules(void) {
+    amxc_var_t args;
+    amxc_var_t ret;
+    int rv = -1;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+
+    rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-recalculate-schedule", &args, &ret);
+    when_failed_trace(rv, exit, WARNING, "Mod %s, func 'scheduler-recalculate' returned %d", scheduler.controller, rv);
 
 exit:
     amxc_var_clean(&ret);

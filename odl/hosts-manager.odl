@@ -43,6 +43,7 @@
         hosts-scheduler = "${default_trace_zone_level}",
         hosts-dm-ac = "${default_trace_zone_level}",
         hosts-ac = "${default_trace_zone_level}",
+        hosts-time = "${default_trace_zone_level}",
         scheduler-amxp = "${default_trace_zone_level}"
     };
     // PCM

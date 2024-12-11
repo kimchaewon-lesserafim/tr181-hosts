@@ -120,7 +120,7 @@ exit:
     return ret;
 }
 
-amxd_status_t _ac_removed(amxd_object_t* const object,
+amxd_status_t _ac_removed(UNUSED amxd_object_t* const object,
                           UNUSED amxd_param_t* const p,
                           amxd_action_t reason,
                           UNUSED const amxc_var_t* const args,

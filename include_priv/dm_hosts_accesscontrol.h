@@ -79,6 +79,12 @@ extern "C"
 #include <amxd/amxd_object_expression.h>
 #include <amxd/amxd_transaction.h>
 
+// DM functions
+amxd_status_t _recalculateSchedules(amxd_object_t* object,
+                                    amxd_function_t* func,
+                                    amxc_var_t* args,
+                                    amxc_var_t* ret);
+
 // Action handlers
 amxd_status_t _check_schedule(amxd_object_t* const object,
                               amxd_param_t* const p,
