@@ -5,7 +5,7 @@
         mod-dir = "../common/modules"
     };
 
-    prefix_ = "";
+    global_vendor_prefix_ = "";
 }
 
 %populate {
