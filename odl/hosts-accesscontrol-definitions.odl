@@ -27,7 +27,7 @@
                 on action validate call check_maximum_length 64;
             }
 
-            %persistent string '${prefix_}Origin' = "User" {
+            %persistent string '${global_vendor_prefix_}Origin' = "User" {
                 userflags %upc;
                 on action validate call check_enum
                     ["System", "Controller", "User"];
@@ -48,7 +48,7 @@
              *
              * @version 1.0
              */
-            %persistent string '${prefix_}PhysAddressMask' = "FF:FF:FF:FF:FF:FF"{
+            %persistent string '${  }PhysAddressMask' = "FF:FF:FF:FF:FF:FF"{
                 userflags %upc;
                 on action validate call check_overlapping_rules;
             }
@@ -192,14 +192,14 @@
     // Schedule events
     on event "dm:object-changed" call ac_event_ac_changed
         filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&
-                contains("parameters.AccessPolicy", "parameters.Enable", "parameters.PhysAddress", "parameters.${prefix_}PhysAddressMask")';
+                contains("parameters.AccessPolicy", "parameters.Enable", "parameters.PhysAddress", "parameters.${global_vendor_prefix_}PhysAddressMask")';
 
     on event "dm:instance-added" call ac_event_ac_added
         filter 'path matches "^Hosts\.AccessControl\.$"';
 
     on event "dm:object-changed" call ac_event_origin_changed
         filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&
-                contains("parameters.${prefix_}Origin")';
+                contains("parameters.${global_vendor_prefix_}Origin")';
 
     on event "dm:object-changed" call ac_event_scheduleref_changed
         filter 'path matches "^Hosts\.AccessControl\.[0-9]+\.$" &&

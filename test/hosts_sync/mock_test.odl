@@ -1,3 +1,3 @@
 %config {
-    %global prefix_ = "X_PRPL-COM_";
+    %global global_vendor_prefix_ = "X_TEST-COM_";
 }

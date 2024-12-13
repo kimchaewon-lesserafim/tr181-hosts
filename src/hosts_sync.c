@@ -235,7 +235,7 @@ static amxs_status_t sync_param_action_cb_protected(UNUSED const amxs_sync_entry
     const cstring_t hostpath = GET_CHAR(data, "path");
     amxc_var_t* params = amxc_var_get_first(GET_ARG(data, "parameters"));
     const cstring_t tmp = GET_CHAR(params, NULL);
-    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "prefix_"), NULL);
+    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "global_vendor_prefix_"), NULL);
 
     amxc_string_init(&protected, 0);
     amxc_string_setf(&protected, "%sProtected", prefix);
@@ -471,7 +471,7 @@ exit:
 static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxc_string_t protected;
     amxs_sync_object_t* obj = NULL;
-    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "prefix_"), NULL);
+    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "global_vendor_prefix_"), NULL);
 
     amxc_string_init(&protected, 0);
     amxc_string_setf(&protected, "%sProtected", prefix);
