@@ -155,7 +155,7 @@ void _hosts_protected_changed(UNUSED const cstring_t const event_name,
     amxc_string_t param;
     bool protected;
     cstring_t dev_key = NULL;
-    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "prefix_"), NULL);
+    const char* prefix = GET_CHAR(amxo_parser_get_config(hosts_manager_get_parser(), "global_vendor_prefix_"), NULL);
 
     amxc_string_init(&param, 0);
     amxc_string_setf(&param, "parameters.%sProtected.to", prefix);

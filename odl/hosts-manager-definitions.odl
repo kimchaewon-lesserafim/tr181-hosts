@@ -38,7 +38,7 @@
          *
          * @version 1.0
          */
-        object '${prefix_}HostConfig' {
+        object '${global_vendor_prefix_}HostConfig' {
             /**
              * Determines the max number of Hosts that may exist. This value is
              * mapped to the gmap-server MaxLanDevices parameter.
@@ -89,7 +89,7 @@
 }
 
 %populate {
-    synchronize 'Devices.Config.global.' <-> 'Hosts.${prefix_}HostConfig.' {
+    synchronize 'Devices.Config.global.' <-> 'Hosts.${global_vendor_prefix_}HostConfig.' {
         %batch parameter 'MaxLanDevices' <-> 'MaxDevices';
         %batch parameter 'InactiveCheckInterval' <-> 'InactiveCheckInterval';
         %batch parameter 'InactiveCheckThreshold' <-> 'InactiveCheckThreshold';

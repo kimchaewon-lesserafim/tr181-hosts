@@ -1,11 +1,10 @@
 #!/usr/bin/amxrt
 
 #include "mod_sahtrace.odl";
-#include "global_amxb_timeouts.odl";
+#include "global_variables.odl";
 
 %config {
     name = "hosts-manager";
-    prefix_ = "X_PRPL-COM_";
 
     import-dbg = false;
 
