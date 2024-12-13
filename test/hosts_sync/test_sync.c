@@ -212,7 +212,7 @@ void hosts_sync_change_protected(void** state) {
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL,
                    gmap_query_expression_start_matching);
 
-    /* Change host's X_PRPL-COM_Protected parameter and expect gmap_device_setTag()
+    /* Change host's ${global_vendor_prefix_}Protected parameter and expect gmap_device_setTag()
      * to be called */
     key = calloc(64, sizeof(char));
     sprintf(key, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13");
@@ -256,12 +256,12 @@ void hosts_sync_tag_untag(void** state) {
     expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext_2, &query);
 
-    /* Create a host object. Expect X_PRPL-COM_Protected parameter to be false */
+    /* Create a host object. Expect ${global_vendor_prefix_}Protected parameter to be false */
     assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
     hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL,
                    gmap_query_expression_start_matching);
 
-    prefix = GET_CHAR(amxo_parser_get_config(parser, "prefix_"), NULL);
+    prefix = GET_CHAR(amxo_parser_get_config(parser, "global_vendor_prefix_"), NULL);
     amxc_string_init(&param, 0);
     amxc_string_setf(&param, "%sProtected", prefix);
 
@@ -269,7 +269,7 @@ void hosts_sync_tag_untag(void** state) {
     protected = amxd_object_get_value(bool, host, amxc_string_get(&param, 0), NULL);
     assert_int_equal((int) protected, 0);
 
-    /* Add "protected" to the Device's tags, expect X_PRPL-COM_Protected to
+    /* Add "protected" to the Device's tags, expect ${global_vendor_prefix_}Protected to
      * change to true */
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "Devices.Device.2.");
@@ -289,7 +289,7 @@ void hosts_sync_tag_untag(void** state) {
     protected = amxd_object_get_value(bool, host, amxc_string_get(&param, 0), NULL);
     assert_int_equal((int) protected, 1);
 
-    /* Remove "protected" from the Device's tags, expect X_PRPL-COM_Protected to
+    /* Remove "protected" from the Device's tags, expect ${global_vendor_prefix_}Protected to
      * change back to false */
     amxd_trans_init(&transaction);
     amxd_trans_select_pathf(&transaction, "Devices.Device.2.");

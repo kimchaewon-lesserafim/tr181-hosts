@@ -108,5 +108,5 @@ exit:
 }
 
 amxc_var_t* get_prefix_var(void) {
-    return amxo_parser_get_config(hosts_manager_get_parser(), "prefix_");
+    return amxo_parser_get_config(hosts_manager_get_parser(), "global_vendor_prefix_");
 }
