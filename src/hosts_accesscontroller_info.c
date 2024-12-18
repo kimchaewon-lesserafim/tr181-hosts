@@ -143,9 +143,7 @@ static int host_ac_open_gmap_devices_query(host_ac_info_t* info, const char* phy
         gmap_query_close(info->lan_devices_query);
         info->lan_devices_query = NULL;
     }
-    gmap_query_open_ext_2(&info->lan_devices_query, amxc_string_get(&regex, 0),
-                          amxc_string_get(&name, 0), GMAP_QUERY_IGNORE_DEVICE_UPDATED,
-                          host_ac_query_updated, info);
+    info->lan_devices_query = gmap_query_open_ext(amxc_string_get(&regex, 0), amxc_string_get(&name, 0), host_ac_query_updated, info);
     when_null_trace(info->lan_devices_query, exit, ERROR, "Unable to open gmap query");
     ret = 0;
 exit:
