@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.0 - 2025-01-23(09:54:29 +0000)
+
+### Other
+
+- adapt synt to prpl-foundation
+- Debounce hosts WANStats reads
+
 ## Release v0.9.11 - 2024-12-11(15:24:24 +0000)
 
 ### Other
