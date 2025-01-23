@@ -29,7 +29,13 @@
     };
 
     hosts-manager = {
-        mod-dir = "/usr/lib/amx/hosts-manager/modules"
+        mod-dir = "/usr/lib/amx/hosts-manager/modules",
+        // Hosts.Host.[].WANStats is not synchronized, but read directly from
+        // gmap-server when needed. To reduce the number of superfluous bus
+        // accesses, these reads are debounced to once every n seconds.
+        // This configuration option controls the debouncing timeout.
+        // The minimum value is 1.
+        stats-debounce-seconds = 20
     };
 
     // SAHTRACE

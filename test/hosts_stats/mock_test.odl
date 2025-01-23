@@ -1,0 +1,3 @@
+%config {
+    %global prefix_ = "X_PRPL-COM_";
+}

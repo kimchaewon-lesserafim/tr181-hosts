@@ -88,41 +88,25 @@ amxd_status_t _dm_read_stats(amxd_object_t* const object,
                              amxc_var_t* const retval,
                              UNUSED void* priv) {
     amxd_status_t ret = amxd_status_unknown_error;
-    amxc_var_t result;
-    amxc_var_t devicepath;
-    amxb_bus_ctx_t* ctx = NULL;
-    amxc_string_t path;
-    amxd_object_t* parent = NULL;
+    const amxc_var_t* data = NULL;
+    const amxc_var_t* sample = NULL;
     const char* prm = NULL;
-    int rv = 0;
 
-    amxc_var_init(&result);
-    amxc_var_init(&devicepath);
-    amxc_string_init(&path, 0);
     when_true_status(reason != action_param_read, exit, ret = amxd_status_function_not_implemented);
 
-    parent = amxd_object_get_parent(object);
-    when_null_trace(parent, exit, ERROR, "Couldn't retreive parent node");
-    amxd_object_get_param(parent, "DeviceReference", &devicepath);
+    amxc_var_set(uint64_t, retval, 0);
 
-    ctx = amxb_be_who_has("Devices");
-    when_null_trace(ctx, exit, ERROR, "gMap data model not found 'Devices.Device' - is gmap-server running?");
+    ret = hosts_manager_get_stats(object, &data);
+    when_failed(ret, exit);
+    when_null_trace(data, exit, ERROR, "NULL");
+
     prm = amxd_param_get_name(param);
     when_str_empty(prm, exit);
-    amxc_string_setf(&path, "%sStats.%s", GET_CHAR(&devicepath, NULL), prm);
-    rv = amxb_get(ctx, amxc_string_get(&path, 0), 0, &result, 1);
-    if(rv != amxd_status_ok) {
-        SAH_TRACEZ_NOTICE(ME, "Couldn't retrieve Stats for Device: %s - is 'stats' tag present?", GET_CHAR(&devicepath, NULL));
-        amxc_var_set(uint64_t, retval, 0);
-    } else {
-        amxc_var_set(uint64_t, retval, amxc_var_dyncast(uint64_t, GETP_ARG(&result, "0.0.0")));
-    }
-    ret = amxd_status_ok;
+
+    sample = GET_ARG(data, prm);
+    when_null_status(sample, exit, ret = amxd_status_parameter_not_found);
+    amxc_var_set(uint64_t, retval, amxc_var_dyncast(uint64_t, sample));
 
 exit:
-    amxc_string_clean(&path);
-    amxc_var_clean(&devicepath);
-    amxc_var_clean(&result);
-
     return ret;
 }

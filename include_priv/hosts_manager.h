@@ -103,9 +103,20 @@ void _hosts_removed(const cstring_t const event_name,
 amxd_status_t _RemoveInactiveDevices(amxd_object_t* object, amxd_function_t* func,
                                      amxc_var_t* args, amxc_var_t* ret);
 
+void hosts_manager_set_stats_debounce_seconds(uint32_t seconds);
+amxd_status_t hosts_manager_get_stats(amxd_object_t* object, const amxc_var_t** out);
+
 amxd_status_t _dm_read_stats(amxd_object_t* const object, amxd_param_t* param,
                              amxd_action_t reason, const amxc_var_t* const args,
                              amxc_var_t* const retval, void* priv);
+
+amxd_status_t _on_wanstats_destroyed(amxd_object_t* const object,
+                                     amxd_param_t* const param,
+                                     amxd_action_t reason,
+                                     const amxc_var_t* const args,
+                                     amxc_var_t* const retval,
+                                     void* priv);
+
 #ifdef __cplusplus
 }
 #endif

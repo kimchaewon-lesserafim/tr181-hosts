@@ -565,9 +565,9 @@ exit:
 
 int hosts_sync_cleanup(void) {
     gmap_query_close(query);
-    netmodel_cleanup();
     amxc_llist_clean(&sync_info, delete_item);
     amxp_timer_delete(&retry_timer);
+    netmodel_cleanup();
     return 0;
 }
 

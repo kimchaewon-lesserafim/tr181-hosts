@@ -87,6 +87,7 @@ int _hosts_manager_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser) {
         if(rv != 0) {
             SAH_TRACEZ_WARNING(ME, "Failed to parse defaults");
         }
+        hosts_manager_set_stats_debounce_seconds(GETP_UINT32(&parser->config, "hosts-manager.stats-debounce-seconds"));
         rv = hosts_sync_init(dm, parser);
         when_failed_trace(rv, exit, ERROR, "Problem with hosts init");
         hosts_scheduler_init(dm, parser);

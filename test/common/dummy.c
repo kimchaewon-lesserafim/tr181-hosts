@@ -78,6 +78,8 @@
 #include <amxo/amxo.h>
 
 #include "mock.h"
+#include "hosts_manager.h"
+#include "dm_hosts_accesscontrol.h"
 
 #define UNUSED __attribute__((unused))
 
@@ -239,6 +241,10 @@ void test_init_dummy_fn_resolvers(amxo_parser_t* parser) {
     amxo_resolver_ftab_add(parser, "openQuery", AMXO_FUNC(_openQuery));
     amxo_resolver_ftab_add(parser, "closeQuery", AMXO_FUNC(_closeQuery));
     amxo_resolver_ftab_add(parser, "resolvePath", AMXO_FUNC(_resolvePath));
+    // Hosts
+    amxo_resolver_ftab_add(parser, "on_wanstats_destroyed", AMXO_FUNC(_on_wanstats_destroyed));
+    amxo_resolver_ftab_add(parser, "dm_read_stats", AMXO_FUNC(_dm_read_stats));
+    amxo_resolver_ftab_add(parser, "recalculateSchedules", AMXO_FUNC(_recalculateSchedules));
 }
 
 int _dummy_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser) {

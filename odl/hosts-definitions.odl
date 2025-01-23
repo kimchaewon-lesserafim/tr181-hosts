@@ -212,6 +212,8 @@
              * @version 1.0
              */
             object WANStats {
+                on action destroy call on_wanstats_destroyed;
+
                 /**
                  * Number of bytes received since statistics gathering was
                  * started for this Host
