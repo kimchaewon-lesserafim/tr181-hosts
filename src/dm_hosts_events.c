@@ -124,6 +124,51 @@ exit:
     return key;
 }
 
+static const char* hosts_get_primary_ip(const amxd_object_t* ip_addr) {
+    const char* global_address = NULL;
+    const char* other_address = NULL;
+
+    amxd_object_for_each(instance, it, ip_addr) {
+        amxd_object_t* inst = amxc_container_of(it, amxd_object_t, it);
+        const char* scope = GET_CHAR(amxd_object_get_param_value(inst, "Scope"), NULL);
+        const char* addr = GET_CHAR(amxd_object_get_param_value(inst, "IPAddress"), NULL);
+
+        if((scope != NULL) && (strcmp(scope, "global") == 0)) {
+            global_address = addr;
+            break;
+        } else {
+            other_address = addr;
+        }
+    }
+
+    return global_address != NULL ? global_address : other_address;
+}
+
+static void hosts_dm_set_primary_ip(amxd_object_t* obj) {
+    amxd_object_t* ipv4_obj = amxd_object_get(obj, "IPv4Address");
+    amxd_object_t* ipv6_obj = amxd_object_get(obj, "IPv6Address");
+    const char* address = NULL;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    when_null_trace(obj, exit, ERROR, "Object is NULL");
+
+    address = hosts_get_primary_ip(ipv4_obj);
+    address = address != NULL ? address : hosts_get_primary_ip(ipv6_obj);
+    address = address != NULL ? address : "";
+
+    amxd_trans_select_object(&trans, obj);
+    amxd_trans_set_value(cstring_t, &trans, "IPAddress", address);
+    when_failed_trace(amxd_trans_apply(&trans, hosts_manager_get_dm()), exit, ERROR,
+                      "Failed to update IPAddress");
+
+exit:
+    amxd_trans_clean(&trans);
+    return;
+}
+
 void _hosts_active_changed(UNUSED const cstring_t const event_name,
                            const amxc_var_t* const event_data,
                            UNUSED void* const priv) {
@@ -210,6 +255,29 @@ void _hosts_removed(UNUSED const cstring_t const event_name,
     ac_obj = find_ac_by_host(host_obj);
 
     hosts_scheduler_flex_stop_timer(ac_obj);
+exit:
+    return;
+}
+
+void _ip_info_updated(const cstring_t const event_name,
+                      const amxc_var_t* const event_data,
+                      UNUSED void* const priv) {
+    amxd_object_t* host_obj = NULL;
+    amxd_object_t* ip_addr_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
+
+    when_null_trace(ip_addr_obj, exit, ERROR, "No IP Address object found");
+
+    if(strcmp(event_name, "dm:object-changed") == 0) {
+        // ip_addr_obj is an instance, need to go up one level higher
+        host_obj = amxd_object_get_parent(amxd_object_get_parent(ip_addr_obj));
+    } else {
+        host_obj = amxd_object_get_parent(ip_addr_obj);
+    }
+
+    when_null_trace(host_obj, exit, ERROR, "No Host object found");
+
+    hosts_dm_set_primary_ip(host_obj);
+
 exit:
     return;
 }

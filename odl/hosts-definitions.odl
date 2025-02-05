@@ -184,6 +184,8 @@
                     on action validate call check_maximum_length 15;
                     on action validate call is_valid_ipv4;
                 }
+
+                %protected %read-only string Scope = "";
             }
 
             /**
@@ -204,6 +206,8 @@
                     on action validate call check_maximum_length 45;
                     on action validate call is_valid_ipv6;
                 }
+
+                %protected %read-only string Scope = "";
             }
 
             /**
@@ -280,4 +284,13 @@
 
     on event "dm:instance-removed" call hosts_removed
         filter 'path matches "^Hosts\.AccessControl\.$"';
+
+    on event "dm:instance-added" call ip_info_updated
+        filter 'path matches "^Hosts\.Host.[0-9]+\.IPv[46]Address\.$"';
+
+    on event "dm:instance-removed" call ip_info_updated
+        filter 'path matches "^Hosts\.Host.[0-9]+\.IPv[46]Address\.$"';
+
+    on event "dm:object-changed" call ip_info_updated
+        filter 'path matches "^Hosts\.Host.[0-9]+\.IPv[46]Address\.[0-9]+\.$"';
 }
