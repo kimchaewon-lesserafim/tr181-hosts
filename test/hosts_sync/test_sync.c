@@ -400,3 +400,78 @@ void hosts_sync_config(void** state) {
     amxc_var_clean(&devices_params);
     amxc_var_clean(&hosts_params);
 }
+
+void hosts_sync_ip_address(UNUSED void** state) {
+    gmap_query_t query = {0};
+    amxc_var_t* device = NULL;
+    amxd_object_t* host = NULL;
+    const char* addr = NULL;
+    amxd_object_t* interface = NULL;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
+
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_start_matching);
+    amxut_bus_handle_events();
+    host = amxd_dm_findf(dm, "Hosts.Host.1.");
+    addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
+
+    // IPAddress should be 123.123.123.123
+    assert_string_equal(addr, "123.123.123.123");
+
+    // Remove v4 address in gmap
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_del_inst(&trans, 1, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    // IPAddress should become ff::ff
+    amxut_bus_handle_events();
+    addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
+    assert_string_equal(addr, "ff::ff");
+
+    // Remove v6 address in gmap
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv6Address.");
+    amxd_trans_del_inst(&trans, 1, NULL);
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    // IPAddress should become empty
+    amxut_bus_handle_events();
+    addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
+    assert_string_equal(addr, "");
+
+    // Add IPv4 192.168.42.42
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_add_inst(&trans, 0, "global");
+    amxd_trans_set_value(cstring_t, &trans, "Address", "192.168.42.42");
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    // IPAddress should become 192.168.42.42
+    amxut_bus_handle_events();
+    addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
+    assert_string_equal(addr, "192.168.42.42");
+
+    // Add IPv4 192.168.42.1 with Scope = link
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_add_inst(&trans, 0, "link");
+    amxd_trans_set_value(cstring_t, &trans, "Address", "192.168.42.1");
+    amxd_trans_set_value(cstring_t, &trans, "Scope", "link");
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    // IPAddress should still be 192.168.42.42
+    amxut_bus_handle_events();
+    addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
+    assert_string_equal(addr, "192.168.42.42");
+
+    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_stop_matching);
+    assert_int_equal(hosts_sync_cleanup(), 0);
+}

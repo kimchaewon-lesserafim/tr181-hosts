@@ -93,6 +93,7 @@ void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_added", AMXO_FUNC(_hosts_added)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_removed", AMXO_FUNC(_hosts_removed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "RemoveInactiveDevices", AMXO_FUNC(_RemoveInactiveDevices)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "ip_info_updated", AMXO_FUNC(_ip_info_updated)), 0);
 }
 
 amxc_var_t* build_check_arg_ac_id(amxd_object_t* ac_obj) {

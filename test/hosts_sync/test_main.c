@@ -79,6 +79,7 @@ int main(void) {
         cmocka_unit_test_setup_teardown(hosts_sync_tag_untag, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_wifi_device, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_config, test_setup, test_teardown),
+        cmocka_unit_test_setup_teardown(hosts_sync_ip_address, test_setup, test_teardown),
     };
     return cmocka_run_group_tests(synctests, NULL, NULL);
 }
