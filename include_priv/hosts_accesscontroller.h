@@ -78,7 +78,6 @@ extern "C"
 
 #define str_empty(x) (x == NULL || *x == 0)
 
-
 int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, const char* phys_addr);
 int hosts_accesscontroller_block_host(amxd_object_t* accesscontrol_object, const char* dev_key);
 int hosts_accesscontroller_allow_host(amxd_object_t* accesscontrol_object, const char* dev_key, bool destroy);

@@ -117,10 +117,11 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
             //    -> allow access when no schedules available
             //    -> block access when a schedule is available, unless schedule items are available
             allow_access = true;
-            // currently only check if an schedule instance is available
+            // currently only check if a schedule instance is available
             if(!GET_BOOL(config, "ignore-disabled")) {
                 if(amxd_object_first_instance(schedule_templ) != NULL) {
                     allow_access = false;
+                    SAH_TRACEZ_INFO(ME, "A schedule instance is not available");
                 }
             } else {
                 /* More logical would be to check if an enabled instance is
@@ -131,6 +132,7 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
                 amxd_object_resolve_pathf(schedule_templ, &paths, "[Enable==true].");
                 if(!amxc_llist_is_empty(&paths) && !hosts_scheduler_check_ac_schedule(ac_obj)) {
                     allow_access = false;
+                    SAH_TRACEZ_INFO(ME, "An enabled schedule instance is not available");
                 }
                 amxc_llist_clean(&paths, amxc_string_list_it_free);
             }

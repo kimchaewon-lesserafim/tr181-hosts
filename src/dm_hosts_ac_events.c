@@ -2,7 +2,7 @@
 **
 ** SPDX-License-Identifier: BSD-2-Clause-Patent
 **
-** SPDX-FileCopyrightText: Copyright (c) 2023 SoftAtHome
+** SPDX-FileCopyrightText: Copyright (c) 2025 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or without modification,
 ** are permitted provided that the following conditions are met:
@@ -61,6 +61,7 @@
 #include "hosts_accesscontroller.h"
 #include "hosts_scheduler.h"
 #include "hosts_accesscontroller_info.h"
+#include "hosts_scheduler_ref.h"
 
 #include <gmap/gmap.h>
 #include <debug/sahtrace_macros.h>
@@ -137,6 +138,8 @@ void _ac_event_ac_added(UNUSED const cstring_t const event_name,
     const char* phy_address;
     const char* phy_address_mask;
     const char* origin;
+    const char* schedule_ref = NULL;
+    host_ac_info_t* schedule_info = NULL;
 
     when_null_trace(event_data, exit, ERROR, "No data given for the event");
 
@@ -150,7 +153,15 @@ void _ac_event_ac_added(UNUSED const cstring_t const event_name,
     when_null_trace(host_ac, exit, ERROR, "Cannot get host access object.");
 
     host_ac->priv = host_ac_info_create(host_ac);
-    when_null_trace(host_ac->priv, exit, ERROR, "Unable to creat priv data for host access");
+    when_null_trace(host_ac->priv, exit, ERROR, "Unable to create priv data for host access");
+
+    schedule_ref = GETP_CHAR(event_data, "parameters.ScheduleRef");
+    schedule_info = host_ac->priv;
+
+    if(!str_empty(schedule_ref)) {
+        // Start using ScheduleRef parameter
+        schedule_info->schedule = schedule_open(schedule_ref, schedule_updated_cb, (void*) schedule_info);
+    }
 
     phy_address = GET_CHAR(parameters, "PhysAddress");
     phy_address_mask = GET_CHAR(parameters, "PhysAddressMask");

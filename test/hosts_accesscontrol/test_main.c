@@ -80,6 +80,7 @@ int main(void) {
         cmocka_unit_test(hosts_can_disable_accesscontrol),
         cmocka_unit_test(hosts_can_enable_accesscontrol),
         cmocka_unit_test(hosts_can_remove_accesscontrol),
+        cmocka_unit_test(hosts_can_add_accesscontrol_with_schedule_ref),
     };
     return cmocka_run_group_tests(AccessControltests, test_setup, test_teardown);
 }

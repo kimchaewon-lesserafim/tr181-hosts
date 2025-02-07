@@ -102,7 +102,7 @@
              * The list of ScheduleRefs is interpreted in the following manner:
              * - When all ScheduleRefs have Status set to Disabled or StackDisabled, the Pinhole Status is set to Disabled
              * - When at least one ScheduleRef is set to Active, the Pinhole Status is set to Active
-             * - When one or more SchedulerRefs have Status set to Inactive (without any set to Active), the Pinhole Status is set set Inactive
+             * - When one or more SchedulerRefs have Status set to Inactive (without any set to Active), the Pinhole Status is set Inactive
              * - Otherwise the Pinhole Status is set to Error
              */
             %persistent csv_string ScheduleRef {

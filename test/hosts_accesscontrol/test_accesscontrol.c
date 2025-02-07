@@ -84,6 +84,7 @@
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
 #define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
 #define DEVICE_TEST_ODL "../common/mock_devices_dm.odl"
+#define SCHEDULES_TEST_ODL "../common/mock_schedules_dm.odl"
 
 static gmap_query_t query = {0};
 static amxd_dm_t* dm = NULL;
@@ -118,6 +119,7 @@ int test_setup(void** state) {
     assert_int_equal(amxo_parser_parse_file(parser, MOCK_HOSTS_ODL, root_obj), 0);
     assert_int_equal(amxo_parser_parse_file(parser, NETMODEL_TEST_ODL, root_obj), 0);
     assert_int_equal(amxo_parser_parse_file(parser, DEVICE_TEST_ODL, root_obj), 0);
+    assert_int_equal(amxo_parser_parse_file(parser, SCHEDULES_TEST_ODL, root_obj), 0);
 
     expect_string(dummy_func, function_name, "scheduler-init");
     check_data = build_check_arg(NULL, NULL);
@@ -500,5 +502,46 @@ void hosts_can_remove_accesscontrol(void** state) {
     assert_null(ac_obj);
     amxut_bus_handle_events();
 
+    amxc_var_clean(&ret);
+}
+
+void hosts_can_add_accesscontrol_with_schedule_ref(void** state) {
+    amxc_var_t params;
+    amxc_var_t ret;
+    amxc_var_t* check_data = NULL;
+    amxd_object_t* ac_obj = NULL;
+
+    amxc_var_init(&params);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&params, AMXC_VAR_ID_HTABLE);
+
+    // When adding an accesscontrol with policy allow
+    amxc_var_add_key(cstring_t, &params, "PhysAddress", "80:E8:2C:2E:00:06");
+    amxc_var_add_key(cstring_t, &params, "PhysAddressMask", "FF:FF:FF:00:00:00");
+    amxc_var_add_key(bool, &params, "Enable", true);
+    amxc_var_add_key(cstring_t, &params, "AccessPolicy", "Allow");
+    // Add ScheduleRef object
+    amxc_var_add_key(cstring_t, &params, "ScheduleRef", "Schedules.Schedule.1");
+    assert_int_equal(amxb_add(bus_ctx, "Hosts.AccessControl.", 6, NULL, &params, &ret, 5), 0);
+
+    // 1. The object should be available in the data model
+    ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:06'].");
+    assert_non_null(ac_obj);
+
+    // 2. The add instance event should be handled and
+    //    the tag "wanblock" should be removed from gmap for device 80:E8:2C:*:*:*
+    expect_string(__wrap_gmap_query_open_ext_2, expression, "mac_in_mask('80:E8:2C:2E:00:06','FF:FF:FF:00:00:00')");
+    will_return(__wrap_gmap_query_open_ext_2, &query);
+    amxut_bus_handle_events();
+
+    ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:06'].");
+    assert_non_null(ac_obj);
+    expect_string(dummy_func, function_name, "scheduler-reset");
+    check_data = build_check_arg(ac_obj, NULL);
+    expect_check(dummy_func, args, check_args, check_data);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(amxb_del(bus_ctx, "Hosts.AccessControl.", 6, NULL, &ret, 5), 0);
+
+    amxc_var_clean(&params);
     amxc_var_clean(&ret);
 }

@@ -78,6 +78,7 @@ void hosts_can_change_accesscontrol_physaddress(void** state);
 void hosts_can_disable_accesscontrol(void** state);
 void hosts_can_enable_accesscontrol(void** state);
 void hosts_can_remove_accesscontrol(void** state);
+void hosts_can_add_accesscontrol_with_schedule_ref(void** state);
 
 #ifdef __cplusplus
 }

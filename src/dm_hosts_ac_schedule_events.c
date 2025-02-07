@@ -2,7 +2,7 @@
 **
 ** SPDX-License-Identifier: BSD-2-Clause-Patent
 **
-** SPDX-FileCopyrightText: Copyright (c) 2023 SoftAtHome
+** SPDX-FileCopyrightText: Copyright (c) 2025 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or without modification,
 ** are permitted provided that the following conditions are met:
@@ -61,43 +61,12 @@
 #include "hosts_accesscontroller.h"
 #include "hosts_scheduler.h"
 #include "hosts_accesscontroller_info.h"
+#include "hosts_scheduler_ref.h"
 
 #include <gmap/gmap.h>
 #include <debug/sahtrace_macros.h>
 
 #define ME "hosts-dm-ac"
-
-static bool schedule_ref_used(amxd_object_t* ac_obj) {
-    bool res = false;
-    const char* schedule_ref = NULL;
-
-    when_null(ac_obj, exit);
-
-    schedule_ref = GET_CHAR(amxd_object_get_param_value(ac_obj, "ScheduleRef"), NULL);
-    res = !str_empty(schedule_ref);
-
-exit:
-    return res;
-}
-
-static void schedule_updated_cb(schedule_status_t new_status, void* userdata) {
-    host_ac_info_t* info = NULL;
-
-    when_null(userdata, exit);
-    info = (host_ac_info_t*) userdata;
-    when_null(info, exit);
-
-    if(info->schedule_status != new_status) {
-        info->schedule_status = new_status;
-
-        amxc_var_for_each(entry, info->lan_devices_ht) {
-            hosts_accesscontrol_enforce(info->obj, amxc_var_key(entry), GET_CHAR(entry, NULL));
-        }
-    }
-
-exit:
-    return;
-}
 
 void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
                               const amxc_var_t* const event_data,

@@ -70,7 +70,6 @@ extern "C" {
 #include <amxb/amxb.h>
 #include <debug/sahtrace.h>
 
-
 int _hosts_manager_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 
 PRIVATE
