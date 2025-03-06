@@ -221,7 +221,7 @@ void hosts_sync_change_protected(void** state) {
     mock_gmap_expect_setTag("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "protected",
                             NULL, gmap_traverse_this);
 
-    prefix = GET_CHAR(amxo_parser_get_config(parser, "prefix_"), NULL);
+    prefix = GET_CHAR(amxo_parser_get_config(parser, "global_vendor_prefix_"), NULL);
     amxc_string_init(&param, 0);
     amxc_string_setf(&param, "%sProtected", prefix);
 
