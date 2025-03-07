@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.11.0 - 2025-03-07(17:39:59 +0000)
+
+### Other
+
+- - Replace X_PRPL-COM by X_PRPLWARE-COM
+
 ## Release v0.10.1 - 2025-02-06(12:55:24 +0000)
 
 ### Other
