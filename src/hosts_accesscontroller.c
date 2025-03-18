@@ -108,8 +108,13 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
             allow_access = true;
             info = (host_ac_info_t*) ac_obj->priv;
 
-            if(info->schedule_status != SCHEDULE_STATUS_ACTIVE) {
+            if(info->schedule_status == SCHEDULE_STATUS_ACTIVE) {
+                SAH_TRACEZ_INFO(ME, "The status of schedule object is \"Active\"");
+            } else if(info->schedule_status == SCHEDULE_STATUS_DISABLED) {
+                SAH_TRACEZ_INFO(ME, "The status of schedule object is \"Disabled\"");
+            } else {
                 allow_access = false;
+                SAH_TRACEZ_INFO(ME, "The status of schedule object is not \"Active\" or \"Disabled\"");
             }
         } else {
             amxd_object_t* schedule_templ = amxd_object_findf(ac_obj, "Schedule.");

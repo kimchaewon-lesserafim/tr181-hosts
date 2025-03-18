@@ -560,7 +560,7 @@ void hosts_can_start_other_schedule_with_empty_starttime(void** state) {
     amxc_var_clean(&ret);
 }
 
-void hosts_ignore_schedule_since_schedule_ref_present(void** state) {
+void hosts_ignore_schedule_since_schedule_ref_present_with_active_status(void** state) {
     amxc_var_t ac_params;
     amxc_var_t sched_params;
     amxc_var_t ret;
@@ -583,12 +583,14 @@ void hosts_ignore_schedule_since_schedule_ref_present(void** state) {
     ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
     assert_non_null(ac_obj);
 
-    // When setting the ScheduleRef on accesscontrol with policy allow
+    // When setting the ScheduleRef on AccessControl with policy allow
     amxc_var_add_key(cstring_t, &ac_params, "ScheduleRef", "Schedules.Schedule.1");
     assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].", &ac_params, &ret, 5), 0);
 
+    // Even if "Schedules.Schedule." has been created with Status=Disabled in default, the AccessControl should have allow policy.
+    mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
+
     // 1. The scheduler module is no longer used, so the 2 schedules of this accesscontrol object are removed from the module
-    mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
     expect_string(dummy_func, function_name, "scheduler-remove-schedule");
     check_data = build_check_arg(ac_obj, amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.[Alias == 'cpe-Schedule-2']."));
     // only the schedule - id is passed - so remove all others
@@ -612,11 +614,37 @@ void hosts_ignore_schedule_since_schedule_ref_present(void** state) {
     amxc_var_clean(&ret);
 }
 
+void hosts_ignore_schedule_since_schedule_ref_present_with_not_active_status(void** state) {
+    amxc_var_t ac_params;
+    amxc_var_t sched_params;
+    amxc_var_t ret;
+
+    amxd_object_t* ac_obj = NULL;
+
+    amxc_var_init(&ac_params);
+    amxc_var_init(&sched_params);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&ac_params, AMXC_VAR_ID_HTABLE);
+    amxc_var_set_type(&sched_params, AMXC_VAR_ID_HTABLE);
+
+    ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
+    assert_non_null(ac_obj);
+
+    // 2. The libtr181-schedules library is now watching the Schedules object referenced by the ScheduleRef, once it becomes Inactive the AccessControl is not allowed
+    mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
+    amxc_var_add_key(cstring_t, &sched_params, "Status", "Inactive");
+    assert_int_equal(amxb_set(bus_ctx, "Schedules.Schedule.1.", &sched_params, &ret, 5), 0);
+    amxut_bus_handle_events();
+
+    amxc_var_clean(&sched_params);
+    amxc_var_clean(&ac_params);
+    amxc_var_clean(&ret);
+}
+
 void hosts_start_schedule_since_schedule_ref_is_removed(void** state) {
     amxc_var_t params;
     amxc_var_t ret;
 
-    amxc_var_t* var = NULL;
     amxd_object_t* ac_obj = NULL;
     amxc_var_t* check_data = NULL;
     amxc_var_t* check_data2 = NULL;
@@ -640,7 +668,6 @@ void hosts_start_schedule_since_schedule_ref_is_removed(void** state) {
     expect_string(dummy_func, function_name, "scheduler-add-schedule");
     check_data2 = build_check_arg(ac_obj, amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.[Alias == 'cpe-Schedule-4']."));
     expect_check(dummy_func, args, check_args, check_data2);
-
 
     amxut_bus_handle_events();
     amxc_var_clean(&params);

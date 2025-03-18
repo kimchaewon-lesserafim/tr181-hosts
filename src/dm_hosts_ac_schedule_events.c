@@ -105,6 +105,7 @@ void _ac_event_scheduleref_changed(UNUSED const char* const event_name,
     const char* new_schedule_ref = NULL;
     amxd_object_t* ac_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
     host_ac_info_t* info = NULL;
+    bool use_schedules = false;
 
     when_null(event_data, exit);
     when_null(ac_obj, exit);
@@ -125,10 +126,12 @@ void _ac_event_scheduleref_changed(UNUSED const char* const event_name,
         info->schedule = schedule_open(new_schedule_ref, schedule_updated_cb, (void*) info);
     } else if(!str_empty(old_schedule_ref) && str_empty(new_schedule_ref)) {
         // Stop using ScheduleRef parameter
+        info->schedule_status = SCHEDULE_STATUS_EMPTY;
         schedule_close(&info->schedule);
 
         // Add schedules
         amxd_object_for_each(instance, schedule_it, amxd_object_findf(ac_obj, ".Schedule.")) {
+            use_schedules = true;
             amxd_object_t* schedule_obj = amxc_container_of(schedule_it, amxd_object_t, it);
             const char* schedule_id = amxd_object_get_name(schedule_obj, AMXD_OBJECT_NAMED);
 
@@ -148,6 +151,12 @@ void _ac_event_scheduleref_changed(UNUSED const char* const event_name,
             }
 
             hosts_scheduler_add_ac_schedule(ac_obj, schedule_obj);
+        }
+
+        if(use_schedules == false) {
+            amxc_var_for_each(entry, info->lan_devices_ht) {
+                hosts_accesscontrol_enforce(info->obj, amxc_var_key(entry), GET_CHAR(entry, NULL));
+            }
         }
 
     } else {
