@@ -132,7 +132,6 @@ void _ac_event_ac_added(UNUSED const cstring_t const event_name,
     amxd_dm_t* dm = NULL;
     amxd_object_t* templ = NULL;
     amxd_object_t* host_ac = NULL;
-    amxc_var_t* prefix = get_prefix_var();
     const char* name = NULL;
     const char* phy_address = GETP_CHAR(event_data, "parameters.PhysAddress");
     const char* phy_address_mask = NULL;
@@ -143,9 +142,8 @@ void _ac_event_ac_added(UNUSED const cstring_t const event_name,
     amxc_string_init(&phys_mask_name, 0);
     amxc_string_init(&origin_name, 0);
 
-    when_null_trace(prefix, exit, ERROR, "No prefix given");
-    amxc_string_setf(&phys_mask_name, "parameters.%sPhysAddressMask", amxc_var_constcast(cstring_t, prefix));
-    amxc_string_setf(&origin_name, "parameters.%sOrigin", amxc_var_constcast(cstring_t, prefix));
+    amxc_string_setf(&phys_mask_name, "parameters.PhysAddressMask");
+    amxc_string_setf(&origin_name, "parameters.Origin");
 
     when_null_trace(event_data, exit, ERROR, "No data given for the event");
     name = GET_CHAR(event_data, "name");
@@ -179,15 +177,13 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
                           UNUSED void* const priv) {
     amxd_object_t* ac_obj = NULL;
     host_ac_info_t* info = NULL;
-    amxc_var_t* prefix = get_prefix_var();
     cstring_t new_phy_address = NULL;
     cstring_t new_phy_address_mask = NULL;
     amxc_string_t phys_mask_name;
 
     amxc_string_init(&phys_mask_name, 0);
 
-    when_null_trace(prefix, exit, ERROR, "No prefix given");
-    amxc_string_setf(&phys_mask_name, "%sPhysAddressMask", amxc_var_constcast(cstring_t, prefix));
+    amxc_string_setf(&phys_mask_name, "PhysAddressMask");
 
     ac_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
     info = (host_ac_info_t*) ac_obj->priv;
@@ -217,16 +213,14 @@ void _ac_event_origin_changed(UNUSED const char* const event_name,
                               UNUSED void* const priv) {
     const char* origin = NULL;
     amxd_dm_t* dm = hosts_manager_get_dm();
-    amxc_var_t* prefix = get_prefix_var();
     amxd_object_t* const ac_object = amxd_dm_signal_get_object(dm, event_data);
     amxc_string_t origin_name;
 
     amxc_string_init(&origin_name, 0);
 
     when_null_trace(ac_object, exit, ERROR, "No object given for access controller");
-    when_null_trace(prefix, exit, ERROR, "No prefix given");
 
-    amxc_string_setf(&origin_name, "parameters.%sOrigin.to", amxc_var_constcast(cstring_t, prefix));
+    amxc_string_setf(&origin_name, "parameters.Origin.to");
 
     origin = GETP_CHAR(event_data, amxc_string_get(&origin_name, 0));
 
