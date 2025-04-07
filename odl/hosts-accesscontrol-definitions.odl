@@ -48,7 +48,7 @@
              *
              * @version 1.0
              */
-            %persistent string '${  }PhysAddressMask' = "FF:FF:FF:FF:FF:FF"{
+            %persistent string '${global_vendor_prefix_}PhysAddressMask' = "FF:FF:FF:FF:FF:FF"{
                 userflags %upc;
                 on action validate call check_overlapping_rules;
             }
