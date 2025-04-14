@@ -77,16 +77,11 @@ amxd_status_t _check_overlapping_rules(UNUSED amxd_object_t* const object,
     amxd_object_t* hosts_tmpl = NULL;
     const char* mac_addr = NULL;
     const char* mac_mask = NULL;
-    amxc_string_t phys_mask_name;
-
-    amxc_string_init(&phys_mask_name, 0);
 
     when_true_status(reason != action_param_validate, exit, ret = amxd_status_function_not_implemented);
     when_null_trace(object, exit, ERROR, "Host access object is not given");
     hosts_tmpl = amxd_object_get_parent(object);
     when_null_trace(hosts_tmpl, exit, ERROR, "Cannot get all hosts control access object");
-
-    amxc_string_setf(&phys_mask_name, "PhysAddressMask");
 
     if(strcmp(amxd_param_get_name(p), "PhysAddress") == 0) {
         mac_addr = GET_CHAR(args, NULL);
@@ -94,10 +89,10 @@ amxd_status_t _check_overlapping_rules(UNUSED amxd_object_t* const object,
         mac_addr = GET_CHAR(amxd_object_get_param_value(object, "PhysAddress"), NULL);
     }
 
-    if(strcmp(amxd_param_get_name(p), amxc_string_get(&phys_mask_name, 0)) == 0) {
+    if(strcmp(amxd_param_get_name(p), "PhysAddressMask") == 0) {
         mac_mask = GET_CHAR(args, NULL);
     } else {
-        mac_mask = GET_CHAR(amxd_object_get_param_value(object, amxc_string_get(&phys_mask_name, 0)), NULL);
+        mac_mask = GET_CHAR(amxd_object_get_param_value(object, "PhysAddressMask"), NULL);
     }
 
     // accept empty string for validation, but the user need to change them to have a working access control
@@ -109,13 +104,12 @@ amxd_status_t _check_overlapping_rules(UNUSED amxd_object_t* const object,
         amxd_object_t* host = amxc_container_of(host_it, amxd_object_t, it);
         if(host != object) {
             const char* host_mac_addr = GET_CHAR(amxd_object_get_param_value(host, "PhysAddress"), NULL);
-            const char* host_mac_mask = GET_CHAR(amxd_object_get_param_value(host, amxc_string_get(&phys_mask_name, 0)), NULL);
+            const char* host_mac_mask = GET_CHAR(amxd_object_get_param_value(host, "PhysAddressMask"), NULL);
             when_true_trace(check_overlapping(mac_addr, mac_mask, host_mac_addr, host_mac_mask), exit, WARNING, "Not allowing rule as overlap exist");
         }
     }
     ret = amxd_status_ok;
 exit:
-    amxc_string_clean(&phys_mask_name);
     return ret;
 }
 

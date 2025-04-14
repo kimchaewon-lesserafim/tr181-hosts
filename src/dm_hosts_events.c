@@ -69,16 +69,12 @@
 
 static amxd_object_t* find_ac_by_host(amxd_object_t* host_obj) {
     amxd_object_t* acs_obj = amxd_object_findf(host_obj, ".^.^.AccessControl.");
-    amxc_string_t phys_mask_name;
     amxd_object_t* ac_obj = NULL;
     const char* host_mac = NULL;
     uint64_t host_mac_byte = 0;
 
-    amxc_string_init(&phys_mask_name, 0);
 
     when_null_trace(acs_obj, exit, WARNING, "Cannot get list of access controller object");
-
-    amxc_string_setf(&phys_mask_name, "PhysAddressMask");
 
     host_mac = GET_CHAR(amxd_object_get_param_value(host_obj, "PhysAddress"), NULL);
     when_str_empty_trace(host_mac, exit, ERROR, "Cannot get the phys address of the host");
@@ -88,7 +84,7 @@ static amxd_object_t* find_ac_by_host(amxd_object_t* host_obj) {
     amxd_object_for_each(instance, it, acs_obj) {
         amxd_object_t* obj = amxc_llist_it_get_data(it, amxd_object_t, it);
         const char* macaddr = GET_CHAR(amxd_object_get_param_value(obj, "PhysAddress"), NULL);
-        const char* macaddr_mask = GET_CHAR(amxd_object_get_param_value(obj, amxc_string_get(&phys_mask_name, 0)), NULL);
+        const char* macaddr_mask = GET_CHAR(amxd_object_get_param_value(obj, "PhysAddressMask"), NULL);
         uint64_t macaddr_byte = 0;
         uint64_t macaddr_mask_byte = 0;
         uint64_t intersect = 1;
@@ -107,7 +103,6 @@ static amxd_object_t* find_ac_by_host(amxd_object_t* host_obj) {
         }
     }
 exit:
-    amxc_string_clean(&phys_mask_name);
     return ac_obj;
 }
 

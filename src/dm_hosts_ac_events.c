@@ -132,20 +132,14 @@ void _ac_event_ac_added(UNUSED const cstring_t const event_name,
     amxd_dm_t* dm = NULL;
     amxd_object_t* templ = NULL;
     amxd_object_t* host_ac = NULL;
-    const char* name = NULL;
-    const char* phy_address = GETP_CHAR(event_data, "parameters.PhysAddress");
-    const char* phy_address_mask = NULL;
-    const char* origin = NULL;
-    amxc_string_t phys_mask_name;
-    amxc_string_t origin_name;
-
-    amxc_string_init(&phys_mask_name, 0);
-    amxc_string_init(&origin_name, 0);
-
-    amxc_string_setf(&phys_mask_name, "parameters.PhysAddressMask");
-    amxc_string_setf(&origin_name, "parameters.Origin");
+    const amxc_var_t* parameters = GET_ARG(event_data, "parameters");
+    const char* name;
+    const char* phy_address;
+    const char* phy_address_mask;
+    const char* origin;
 
     when_null_trace(event_data, exit, ERROR, "No data given for the event");
+
     name = GET_CHAR(event_data, "name");
     when_null_trace(name, exit, ERROR, "Cannot get object name.");
 
@@ -158,17 +152,16 @@ void _ac_event_ac_added(UNUSED const cstring_t const event_name,
     host_ac->priv = host_ac_info_create(host_ac);
     when_null_trace(host_ac->priv, exit, ERROR, "Unable to creat priv data for host access");
 
-    phy_address_mask = GETP_CHAR(event_data, amxc_string_get(&phys_mask_name, 0));
-    origin = GETP_CHAR(event_data, amxc_string_get(&origin_name, 0));
+    phy_address = GET_CHAR(parameters, "PhysAddress");
+    phy_address_mask = GET_CHAR(parameters, "PhysAddressMask");
     host_ac_info_enable(host_ac->priv, phy_address, phy_address_mask);
 
+    origin = GET_CHAR(parameters, "Origin");
     if(strcmp(origin, "User") != 0) {
         ac_object_flag(host_ac, "upc", false);
         ac_object_persistent_attr(host_ac, strcmp(origin, "Controller") == 0);
     }
 exit:
-    amxc_string_clean(&phys_mask_name);
-    amxc_string_clean(&origin_name);
     return;
 }
 
@@ -179,18 +172,13 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
     host_ac_info_t* info = NULL;
     cstring_t new_phy_address = NULL;
     cstring_t new_phy_address_mask = NULL;
-    amxc_string_t phys_mask_name;
-
-    amxc_string_init(&phys_mask_name, 0);
-
-    amxc_string_setf(&phys_mask_name, "PhysAddressMask");
 
     ac_obj = amxd_dm_signal_get_object(hosts_manager_get_dm(), event_data);
     info = (host_ac_info_t*) ac_obj->priv;
     when_null_trace(info, exit, ERROR, "No private info given for object");
 
     new_phy_address = amxd_object_get_value(cstring_t, ac_obj, "PhysAddress", NULL);
-    new_phy_address_mask = amxd_object_get_value(cstring_t, ac_obj, amxc_string_get(&phys_mask_name, 0), NULL);
+    new_phy_address_mask = amxd_object_get_value(cstring_t, ac_obj, "PhysAddressMask", NULL);
 
     if(!(amxd_object_get_value(bool, ac_obj, "CurrentAccess", NULL))) {
         host_ac_info_disable(info);
@@ -204,7 +192,6 @@ void _ac_event_ac_changed(UNUSED const cstring_t const event_name,
 exit:
     free(new_phy_address);
     free(new_phy_address_mask);
-    amxc_string_clean(&phys_mask_name);
     return;
 }
 
@@ -214,15 +201,10 @@ void _ac_event_origin_changed(UNUSED const char* const event_name,
     const char* origin = NULL;
     amxd_dm_t* dm = hosts_manager_get_dm();
     amxd_object_t* const ac_object = amxd_dm_signal_get_object(dm, event_data);
-    amxc_string_t origin_name;
-
-    amxc_string_init(&origin_name, 0);
 
     when_null_trace(ac_object, exit, ERROR, "No object given for access controller");
 
-    amxc_string_setf(&origin_name, "parameters.Origin.to");
-
-    origin = GETP_CHAR(event_data, amxc_string_get(&origin_name, 0));
+    origin = GET_CHAR(GET_ARG(GET_ARG(event_data, "parameters"), "Origin"), "to");
 
     when_str_empty_trace(origin, exit, ERROR, "No Origin change in Origin change call back");
 
@@ -234,6 +216,5 @@ void _ac_event_origin_changed(UNUSED const char* const event_name,
         ac_object_persistent_attr(ac_object, true);
     }
 exit:
-    amxc_string_clean(&origin_name);
     return;
 }
