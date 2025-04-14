@@ -288,32 +288,37 @@ exit:
 }
 
 static const char* convert_path_to_interface_type(const char* path) {
+    /* path should be of the form
+     * Device\.(Ethernet|WiFi|MoCA)(\..*)?
+     */
     const char* ret = "Other";
-    amxc_string_t str;
-    amxc_llist_t list;
-    const char* type = NULL;
-
-    amxc_string_init(&str, 0);
-    amxc_llist_init(&list);
+    const char* start;
+    const char* end;
+    size_t length;
 
     when_str_empty_trace(path, exit, ERROR, "Path is empty");
+    start = strchr(path, '.');
+    when_null_trace(start, exit, ERROR, "Invalid type string found");
+    ++start;
 
-    amxc_string_set(&str, path);
-    amxc_string_split_to_llist(&str, &list, '.');
-    type = amxc_string_get_text_from_llist(&list, 1);
-    when_str_empty_trace(type, exit, ERROR, "Invalid type string found");
+    end = strchr(start, '.');
+    if(end == NULL) {
+        length = strlen(start);
+    } else {
+        length = end - start;
+    }
 
-    if(strcmp(type, "Ethernet") == 0) {
+    when_true_trace(length == 0, exit, ERROR, "Invalid type string found");
+
+    if((length == 8) && (strncmp(start, "Ethernet", 8) == 0)) {
         ret = "Ethernet";
-    } else if(strcmp(type, "WiFi") == 0) {
+    } else if((length == 4) && (strncmp(start, "WiFi", 4) == 0)) {
         ret = "Wi-Fi";
-    } else if(strcmp(type, "MoCA") == 0) {
+    } else if((length == 4) && (strncmp(start, "MoCA", 4) == 0)) {
         ret = "MoCA";
     }
 
 exit:
-    amxc_string_clean(&str);
-    amxc_llist_clean(&list, amxc_string_list_it_free);
     return ret;
 }
 
