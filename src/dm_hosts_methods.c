@@ -61,6 +61,7 @@
 #include <amxb/amxb.h>
 #include <debug/sahtrace_macros.h>
 #include "hosts_manager.h"
+#include "hosts_sync.h"
 
 #define ME "hosts-mngr"
 
@@ -109,4 +110,31 @@ amxd_status_t _dm_read_stats(amxd_object_t* const object,
 
 exit:
     return ret;
+}
+
+amxd_status_t _Import(UNUSED amxd_object_t* object,
+                      UNUSED amxd_function_t* func,
+                      amxc_var_t* args,
+                      amxc_var_t* ret) {
+    int status = amxd_status_unknown_error;
+    amxc_var_t* pcm_data = GET_ARG(args, "data");
+    when_null_trace(pcm_data, exit, ERROR, "'data' parameter not found");
+
+    // First, prepare the existing data model. This may make changes to the
+    // to-be-restored data.
+    status = hosts_sync_import(pcm_data);
+    when_failed_trace(status, exit, ERROR, "Error importing reboot-persistent sync data");
+
+    // Now that all references are verified and patched where necessary,
+    // it is safe for PCM to fill in the other parameters:
+    status = amxb_call(amxb_be_who_has("Hosts"),
+                       "Hosts.",
+                       "PcmImport",
+                       args,
+                       ret,
+                       15);
+    when_failed_trace(status, exit, ERROR, "Error calling PcmImport");
+
+exit:
+    return status;
 }

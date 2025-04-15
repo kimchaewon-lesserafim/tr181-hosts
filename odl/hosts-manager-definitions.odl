@@ -85,6 +85,11 @@
              */
             bool RemoveInactiveDevices(uint32 minimumInactiveInterval = 0, %out uint32 nrOfRemovedDevices);
         }
+
+        /**
+         * Import reboot-persistent configuration
+         */
+        %protected void Import(%in %mandatory htable data);
     }
 }
 

@@ -121,6 +121,11 @@ amxd_status_t _on_wanstats_destroyed(amxd_object_t* const object,
                                      amxc_var_t* const retval,
                                      void* priv);
 
+amxd_status_t _Import(amxd_object_t* object,
+                      amxd_function_t* func,
+                      amxc_var_t* args,
+                      amxc_var_t* ret);
+
 #ifdef __cplusplus
 }
 #endif

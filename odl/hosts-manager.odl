@@ -54,6 +54,7 @@
     // PCM
     pcm_svc_config = {
         "Objects" = "Hosts",
+        "Import" = "Import",
         "BackupFiles" = "hosts-manager"
     };
 

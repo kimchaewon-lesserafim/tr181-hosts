@@ -37,7 +37,8 @@
             /**
              * A non-volatile unique key used to reference this instance. It provides a mechanism for a Controller to label this instance for future reference. 
              * The following mandatory constraint MUST be enforced:
-             * The value MUST NOT be empty.
+             * The value MUST NOT be empty if the instance is being actively controlled
+             * The value MUST be empty if the instance does not correspond to a known controlled device
              */
             %protected %persistent %unique string DeviceReference {
                 userflags %upc;
@@ -49,7 +50,8 @@
              * 
              * @version 1.0
              */
-            %unique %key string PhysAddress {
+            %unique %persistent %key string PhysAddress {
+                userflags %upc;
                 on action validate call check_maximum_length 64;
                 on action validate call is_valid_macaddr;
             }

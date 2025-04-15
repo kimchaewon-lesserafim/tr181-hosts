@@ -60,6 +60,7 @@
 #include "netmodel/client.h"
 
 #include <gmap/gmap.h>
+#include <amxd/amxd_object_event.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -77,12 +78,19 @@ typedef struct hosts_sync_info {
 } hosts_sync_info_t;
 
 typedef struct _hosts_gmap_handles {
-    amxd_dm_t* hosts_dm;            /** the gmap_eth_dev data model object */
-    amxo_parser_t* parser;          /** the odl parser */
+    amxd_dm_t* hosts_dm;         // the Hosts data model object
+    amxo_parser_t* parser;       // the odl parser
     amxb_bus_ctx_t* ctx;
+
+    amxd_object_t* hosts_host;   // the Hosts.Host. template object
 } _hosts_gmap_handles_t;
 
-static _hosts_gmap_handles_t hosts_gmap_handles;
+
+static int hosts_setup_object_sync(const char* aliaspath,
+                                   const amxc_var_t* device);
+static int hosts_destroy_object_sync(const char* path);
+
+static _hosts_gmap_handles_t hosts_gmap_handles = { 0 };
 static amxc_llist_t sync_info;
 static gmap_query_t* query = NULL;
 static amxp_timer_t* retry_timer = NULL;
@@ -123,46 +131,91 @@ exit:
     return rv;
 }
 
-static int hosts_create_object(amxc_string_t* aliaspath, amxc_string_t* device_path) {
+static amxd_object_t* hosts_find_host_obj(const char* aliaspath,
+                                          const char* phys_address) {
+    /* This function is used for two purposes:
+     * 1. To check whether a host with the given alias path/physical address
+     *    already exists.
+     * 2. To fetch the host that was just created with that combination.
+     *
+     * For use case 1, this typically happens during startup, when gmap sends out
+     * query device started matching events for new devices. If the host already
+     * exists, it should be reused. If not, a new one is created.
+     * On average for existing hosts, half the list will be traversed either way
+     * assuming that all restored data will be re-linked.
+     * For non-existing hosts, it doesn't matter in which direction the list is
+     * first traversed.
+     *
+     * For use case 2, the newly created host should be the last one or one of
+     * the last.
+     */
+    amxd_object_t* obj = NULL;
+
+    amxc_llist_for_each_reverse(it, &hosts_gmap_handles.hosts_host->instances) {
+        amxd_object_t* entry = amxc_llist_it_get_data(it, amxd_object_t, it);
+        const amxc_var_t* value = amxd_object_get_param_value(entry, "DeviceReference");
+        const char* ref = amxc_var_constcast(cstring_t, value);
+        const char* mac;
+
+        if((ref == NULL) || (*ref == '\0')) {
+            value = amxd_object_get_param_value(entry, "PhysAddress");
+            mac = amxc_var_constcast(cstring_t, value);
+            when_true_status(mac != NULL && strcmp(mac, phys_address) == 0, exit, obj = entry);
+        } else if(strcmp(ref, aliaspath) == 0) {
+            obj = entry;
+            break;
+        }
+    }
+
+exit:
+    return obj;
+}
+
+static int hosts_create_object(const char* physaddr,
+                               const char* aliaspath) {
     int rv = 0;
     int host_index = 0;
     amxd_trans_t trans;
     amxd_object_t* hostobject = NULL;
-    const char* physaddr = NULL;
-    amxb_bus_ctx_t* ctx = NULL;
-    amxc_var_t ret;
 
-    amxd_trans_init(&trans);
-    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxc_var_init(&ret);
+    hostobject = hosts_find_host_obj(aliaspath, physaddr);
+    if(hostobject != NULL) {
+        /* 1. If there is already an existing object fit for this device,
+         *    patch its device reference if needed and return its index.
+         */
+        const amxc_var_t* value = amxd_object_get_param_value(hostobject, "DeviceReference");
+        const char* ref = amxc_var_constcast(cstring_t, value);
+        if((ref == NULL) || (strcmp(ref, aliaspath) != 0)) {
+            amxd_trans_init(&trans);
+            amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+            amxd_trans_select_object(&trans, hostobject);
+            amxd_trans_set_value(cstring_t, &trans, "DeviceReference", aliaspath);
 
-    /* 1. If there is already an existing object with DeviceReference equal to
-     * aliaspath return its index */
-    hostobject = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "Hosts.Host.[DeviceReference=='%s']", amxc_string_get(aliaspath, 0));
-    when_not_null_status(hostobject, exit, host_index = amxd_object_get_index(hostobject));
+            rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
+            amxd_trans_clean(&trans);
+            when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+        }
+        host_index = amxd_object_get_index(hostobject);
+    } else {
+        /* 2. Otherwise, create a new Host object */
+        amxd_trans_init(&trans);
+        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+        amxd_trans_select_pathf(&trans, "Hosts.Host.");
+        amxd_trans_add_inst(&trans, 0, NULL);
+        amxd_trans_set_value(cstring_t, &trans, "DeviceReference", aliaspath);
+        amxd_trans_set_value(cstring_t, &trans, "PhysAddress", physaddr);
 
-    /* 2. Add it if not there */
-    ctx = amxb_be_who_has("Devices.Device.");
-    when_null_trace(ctx, exit, ERROR, "No context found for Devices.Device.");
-    rv = amxb_get(ctx, amxc_string_get(device_path, 0), 0, &ret, 5);
-    when_failed_trace(rv, exit, ERROR, "Cannot get MAC address %s", amxc_string_get(device_path, 0));
-    physaddr = GETP_CHAR(&ret, "0.0.PhysAddress");
-    when_str_empty_trace(physaddr, exit, ERROR, "Fetched MAC address is empty : %s", amxc_string_get(device_path, 0));
-    amxd_trans_select_pathf(&trans, "Hosts.Host.");
-    amxd_trans_add_inst(&trans, 0, NULL);
-    amxd_trans_set_value(cstring_t, &trans, "DeviceReference", amxc_string_get(aliaspath, 0));
-    amxd_trans_set_value(cstring_t, &trans, "PhysAddress", physaddr);
+        rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
+        amxd_trans_clean(&trans);
+        when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
 
-    rv = amxd_trans_apply(&trans, hosts_gmap_handles.hosts_dm);
-    when_failed_trace(rv, exit, ERROR, "Problem applying data model transaction - %i", rv);
+        hostobject = hosts_find_host_obj(aliaspath, physaddr);
+        when_null_trace(hostobject, exit, ERROR, "BUG: hosts_find_host_obj can't find newly created host object");
 
-    hostobject = amxd_dm_findf(hosts_gmap_handles.hosts_dm, "Hosts.Host.[DeviceReference=='%s']", amxc_string_get(aliaspath, 0));
-    when_null_trace(hostobject, exit, ERROR, "Problem amxd_dm_findf ");
+        host_index = amxd_object_get_index(hostobject);
+    }
 
-    host_index = amxd_object_get_index(hostobject);
 exit:
-    amxd_trans_clean(&trans);
-    amxc_var_clean(&ret);
     return host_index;
 }
 
@@ -457,22 +510,6 @@ static amxs_status_t sync_param_trans_cb(const amxs_sync_entry_t* entry,
     return status;
 }
 
-static int hosts_get_device_index(amxc_string_t* aliaspath) {
-    int index = 0;
-    amxc_var_t* object_var = NULL;
-    amxc_var_t result;
-
-    amxc_var_init(&result);
-    amxb_describe(hosts_gmap_handles.ctx, amxc_string_get(aliaspath, 0), AMXB_FLAG_OBJECTS, &result, 1);
-
-    object_var = GETI_ARG(&result, 0);
-    when_null_trace(object_var, exit, ERROR, "Problem exporting Device Variant %s", amxc_string_get(aliaspath, 0));
-    index = GET_INT32(object_var, "index");
-exit:
-    amxc_var_clean(&result);
-    return index;
-}
-
 static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxc_string_t protected;
     amxs_sync_object_t* obj = NULL;
@@ -544,6 +581,7 @@ int hosts_sync_init(amxd_dm_t* dm, amxo_parser_t* parser) {
 
     hosts_gmap_handles.hosts_dm = dm;
     hosts_gmap_handles.parser = parser;
+    hosts_gmap_handles.hosts_host = amxd_object_get_child(amxd_dm_get_object(dm, "Hosts"), "Host");
 
     rv = amxc_llist_init(&sync_info);
     when_failed_trace(rv, exit, ERROR, "Problem Initializing Hosts sync_info - %i", rv);
@@ -576,15 +614,23 @@ int hosts_sync_cleanup(void) {
     return 0;
 }
 
-void hosts_query_cb(UNUSED gmap_query_t* lquery, const cstring_t key, UNUSED amxc_var_t* device, gmap_query_action_t action) {
+void hosts_query_cb(UNUSED gmap_query_t* lquery,
+                    const char* key,
+                    amxc_var_t* device,
+                    gmap_query_action_t action) {
     int rv = 0;
     amxc_string_t aliaspath;
 
     amxc_string_init(&aliaspath, 0);
-    amxc_string_setf(&aliaspath, "Devices.Device.%s.", key);
+
+    when_str_empty_trace(key, exit, ERROR, "NULL or empty device key");
+
+    amxc_string_append(&aliaspath, "Devices.Device.", 15);
+    amxc_string_append(&aliaspath, key, strlen(key));
+    amxc_string_append(&aliaspath, ".", 1);
 
     if(action == gmap_query_expression_start_matching) {
-        rv = hosts_setup_object_sync(amxc_string_get(&aliaspath, 0));
+        rv = hosts_setup_object_sync(amxc_string_get(&aliaspath, 0), device);
         when_failed_trace(rv, exit, ERROR, "Problem Setting up object sync  - %i", rv);
     } else if(action == gmap_query_expression_stop_matching) {
         rv = hosts_destroy_object_sync(amxc_string_get(&aliaspath, 0));
@@ -595,33 +641,35 @@ exit:
     return;
 }
 
-int hosts_setup_object_sync(const cstring_t path) {
+static int hosts_setup_object_sync(const char* aliaspath,
+                                   const amxc_var_t* device) {
     int rv = -1;
     int host_index = 0;
-    int index = 0;
+    const int index = GET_INT32(device, "Index");
+    const char* phys_address = GET_CHAR(device, "PhysAddress");
     amxc_string_t indexpath;
     amxc_string_t hostindexpath;
-    amxc_string_t aliaspath;
     amxs_sync_ctx_t* ctx = NULL;
     hosts_sync_info_t* info = NULL;
 
     amxc_string_init(&indexpath, 0);
     amxc_string_init(&hostindexpath, 0);
-    amxc_string_init(&aliaspath, 0);
+
+    when_true_trace(index <= 0, exit, ERROR, "No or zero object index: %i", index);
+    when_str_empty_trace(phys_address, exit, ERROR, "NULL or empty string");
 
     info = (hosts_sync_info_t*) calloc(1, sizeof(hosts_sync_info_t));
     when_null_trace(info, exit, ERROR, "Calloc hosts_sync_info_t failed");
 
-    amxc_string_setf(&aliaspath, "%s", path);
-    index = hosts_get_device_index(&aliaspath);
-    when_false_trace((index != 0), clean, ERROR, "Problem hosts_get_device_index - Index: %i", index);
     amxc_string_setf(&indexpath, "Devices.Device.%i.", index);
-    host_index = hosts_create_object(&aliaspath, &indexpath);
+    host_index = hosts_create_object(phys_address,
+                                     aliaspath);
     when_false_trace((host_index != 0), clean, ERROR, "Problem hosts_create_object - Host Index: %i", host_index);
 
     amxc_string_setf(&hostindexpath, "Hosts.Host.%i.", host_index);
 
-    info->device_path = amxc_string_take_buffer(&aliaspath);
+    info->device_path = strdup(aliaspath);
+    when_str_empty_trace(info->device_path, clean, ERROR, "Out of memory");
     info->host_path = amxc_string_take_buffer(&hostindexpath);
     info->host_index = host_index;
     rv = amxc_llist_append(&sync_info, &info->it);
@@ -639,25 +687,187 @@ int hosts_setup_object_sync(const cstring_t path) {
     goto exit;
 
 clean:
+    amxs_sync_ctx_delete(&ctx);
     if(info != NULL) {
         free(info->device_path);
         free(info->host_path);
         amxc_llist_it_take(&info->it);
+        free(info);
     }
-    free(info);
-    amxs_sync_ctx_delete(&ctx);
 exit:
     amxc_string_clean(&indexpath);
     amxc_string_clean(&hostindexpath);
-    amxc_string_clean(&aliaspath);
     return rv;
 }
 
-int hosts_destroy_object_sync(const cstring_t path) {
+static int hosts_destroy_object_sync(const cstring_t path) {
     hosts_sync_info_t* info = hosts_get_sync_info(path, false);
     if(info != NULL) {
         amxc_llist_it_clean(&info->it, delete_item);
         return 0;
     }
     return -1;
+}
+
+static int hosts_sync_import_find_gmap_physaddr(const char* device_reference,
+                                                amxc_var_t* ret) {
+    int status = -1;
+    amxc_string_t path;
+
+    amxc_string_init(&path, 0);
+    amxc_string_set(&path, device_reference);
+    amxc_string_append(&path, "PhysAddress", 11);
+
+    status = amxb_get(hosts_gmap_handles.ctx, amxc_string_get(&path, 0), 0, ret, gmap_get_timeout());
+
+    amxc_string_clean(&path);
+    return status;
+}
+
+static amxd_object_t* hosts_sync_import_find_known_host(const char* keyname,
+                                                        const char* keyvalue) {
+    amxd_object_t* obj = NULL;
+
+    amxd_object_for_each(instance, it, hosts_gmap_handles.hosts_host) {
+        amxd_object_t* entry = amxc_container_of(it, amxd_object_t, it);
+        const char* val = amxc_var_constcast(cstring_t, amxd_object_get_param_value(entry, keyname));
+        if((val != NULL) && (strcmp(val, keyvalue) == 0)) {
+            obj = entry;
+            break;
+        }
+    }
+
+    return obj;
+}
+
+static amxd_object_t* hosts_sync_import_new_host(const char* physaddr) {
+    amxd_status_t status = amxd_status_unknown_error;
+    amxd_object_t* obj = NULL;
+    amxc_var_t values;
+
+    amxc_var_init(&values);
+    amxc_var_set_type(&values, AMXC_VAR_ID_HTABLE);
+    amxc_var_add_key(cstring_t, &values, "PhysAddress", physaddr);
+    status = amxd_object_add_instance(&obj, hosts_gmap_handles.hosts_host, NULL, 0, &values);
+    if(status != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Failed to create Hosts.Host. instance for newly imported device");
+        obj = NULL;
+    } else {
+        amxd_object_emit_add_inst(obj);
+    }
+
+    amxc_var_clean(&values);
+    return obj;
+}
+
+static int hosts_sync_import_host(amxc_var_t* container) {
+    int status = -1;
+    amxc_var_t* host = amxc_var_get_first(container);
+    amxc_var_t* tmp = NULL;
+    amxc_var_t* param = NULL;
+    const char* device_reference = GET_CHAR(host, "DeviceReference");
+    const char* physical_address = GET_CHAR(host, "PhysAddress");
+    amxd_object_t* host_object = NULL;
+
+    /* Prefer matching the physical address. Device references may change across
+     * hard resets while devices that don't randomize their mac will keep matching.
+     */
+    if((physical_address != NULL) && (*physical_address != '\0')) {
+        host_object = hosts_sync_import_find_known_host("PhysAddress", physical_address);
+        if(host_object == NULL) {
+            goto new_host;
+        } else {
+            goto old_host;
+        }
+    } else if((device_reference != NULL) && (*device_reference != '\0')) {
+        /* Attempt some backwards-compatibility by matching the device reference. */
+        host_object = hosts_sync_import_find_known_host("DeviceReference", device_reference);
+        when_not_null(host_object, old_host);
+        /* The host object doesn't exist (yet?). As a last effort to load in old
+         * persistent data, try to fetch the physical address from gmap.
+         */
+        amxc_var_new(&tmp);
+        when_null_trace(tmp, exit, ERROR, "Out of memory");
+        status = hosts_sync_import_find_gmap_physaddr(device_reference, tmp);
+        /* [{"Devices.Device.X." = {PhysAddress="00:11:22:33:44:55"}}] */
+        physical_address = GET_CHAR(amxc_var_get_first(amxc_var_get_first(amxc_var_get_first(tmp))), NULL);
+        if((status != 0) || (physical_address == NULL) || (*physical_address == '\0')) {
+            /* Failed to find a good reference in gmap. Don't restore data of
+             * which it cannot be proven it is still valid.
+             * This relies in part on data being restored to gmap before it is
+             * restored here.
+             */
+            SAH_TRACEZ_ERROR(ME, "Failed to import data: no known physical address "
+                             "set for imported entry '%s' with reference '%s'",
+                             amxc_var_key(host), device_reference);
+            amxc_var_delete(&container);
+            /* Set the status to success anyway. Failure to import this case does
+             * not necessarily imply corrupted data or system failure. */
+            status = 0;
+            goto exit;
+        }
+
+        host_object = hosts_sync_import_find_known_host("PhysAddress", physical_address);
+        if(host_object == NULL) {
+            goto new_host;
+        } else {
+            goto old_host;
+        }
+    } else {
+        /* Both the physical address and the device reference are unknown.
+         * Remove the data with an error because there's no way to safely import
+         * this data.
+         */
+        SAH_TRACEZ_ERROR(ME, "Failed to import data: no device reference or "
+                         "physical address set for imported entry '%s'",
+                         amxc_var_key(host));
+        amxc_var_delete(&container);
+        goto exit;
+    }
+
+new_host:
+    /* There is no old host, but we know its address.
+     * Create one for it first, discarding the device reference, then continue
+     * restoring its data.
+     */
+    host_object = hosts_sync_import_new_host(physical_address);
+    when_null(host_object, exit);
+
+old_host:
+    /* Patch the old host reference. It must point to the correct dm object and
+     * the key properties must not be overwritten so they are removed from the
+     * import data.
+     */
+    amxc_var_set_key(container,
+                     amxd_object_get_name(host_object, AMXD_OBJECT_NAMED),
+                     host,
+                     AMXC_VAR_FLAG_DEFAULT);
+    /* Invalidates physical_address and device_reference. */
+    param = GET_ARG(host, "PhysAddress");
+    amxc_var_delete(&param);
+    param = GET_ARG(host, "DeviceReference");
+    amxc_var_delete(&param);
+
+    if(amxc_htable_is_empty(amxc_var_constcast(amxc_htable_t, host))) {
+        amxc_var_delete(&container);
+    }
+    status = 0;
+
+exit:
+    amxc_var_delete(&tmp);
+    return status;
+}
+
+int hosts_sync_import(amxc_var_t* data) {
+    amxc_var_t* hosts = GETP_ARG(data, "set.hgwconfig.Hosts.Host.");
+    int status = 0;
+
+    amxc_var_for_each(host, hosts) {
+        status = hosts_sync_import_host(host);
+        if(status != 0) {
+            break;
+        }
+    }
+
+    return status;
 }
