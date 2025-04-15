@@ -64,9 +64,11 @@
 #include <amxp/amxp.h>
 #include <amxp/amxp_signal.h>
 #include <amxd/amxd_types.h>
+#include <amxd/amxd_object.h>
 #include <string.h>
 
 #include <amxb/amxb_types.h>
+#include <amxut/amxut_bus.h>
 #include <linux/netlink.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -94,6 +96,73 @@ bool __wrap_gmap_query_open_ext_2(gmap_query_t** query,
     }
     *query = retval;
     return retval != NULL;
+}
+
+static void _gmap_query_get_recursive_template(amxd_object_t* object,
+                                               amxc_var_t* parameters);
+
+static void _gmap_query_get_recursive_object(amxd_object_t* object,
+                                             amxc_var_t* parameters);
+
+static void _gmap_query_get_recursive_template(amxd_object_t* object,
+                                               amxc_var_t* parameters) {
+    amxc_var_t* template_var = amxc_var_add_key(amxc_llist_t, parameters,
+                                                amxd_object_get_name(object, AMXD_OBJECT_NAMED),
+                                                NULL);
+
+    amxd_object_for_each(instance, it, object) {
+        amxd_object_t* child_obj = amxc_container_of(it, amxd_object_t, it);
+        amxc_var_t* child_params = amxc_var_add(amxc_htable_t, template_var, NULL);
+        _gmap_query_get_recursive_object(child_obj, child_params);
+    }
+}
+
+static void _gmap_query_get_recursive_object(amxd_object_t* object,
+                                             amxc_var_t* parameters) {
+    uint32_t index = amxd_object_get_index(object);
+
+    /* include details*/
+    amxd_object_get_params(object, parameters, amxd_dm_access_protected);
+    amxc_var_add_key(cstring_t, parameters, "Id", amxc_var_constcast(cstring_t, amxc_var_get_key(parameters, "Key", 0)));
+
+    if(index != 0) {
+        amxc_var_add_key(uint32_t, parameters, "Index", index);
+    }
+
+    amxd_object_for_each(child, it, object) {
+        amxd_object_t* child_obj = amxc_container_of(it, amxd_object_t, it);
+        //if template add list otherwise add htable
+        if(child_obj->type == amxd_object_template) {
+            _gmap_query_get_recursive_template(child_obj, parameters);
+        } else {
+            const char* child_name = amxd_object_get_name(child_obj, AMXD_OBJECT_NAMED);
+            amxc_var_t* childparams = amxc_var_add_key(amxc_htable_t, parameters, child_name, NULL);
+            _gmap_query_get_recursive_object(child_obj, childparams);
+        }
+    }
+}
+
+void gmap_query_exec_callback(gmap_query_t* query,
+                              const char* key,
+                              gmap_query_action_t action) {
+    amxc_var_t data;
+    amxd_object_t* device = NULL;
+
+    assert_non_null(query);
+    assert_non_null(query->fn);
+    assert_non_null(key);
+    assert_string_not_equal(key, "");
+
+    device = amxd_dm_findf(amxut_bus_dm(), "Devices.Device.%s.", key);
+    assert_non_null(device);
+
+    amxc_var_init(&data);
+    amxc_var_set_type(&data, AMXC_VAR_ID_HTABLE);
+    _gmap_query_get_recursive_object(device, &data);
+
+    query->fn(query, key, &data, action);
+
+    amxc_var_clean(&data);
 }
 
 void __wrap_gmap_query_close(gmap_query_t* query) {

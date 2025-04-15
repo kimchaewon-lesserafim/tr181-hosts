@@ -120,7 +120,7 @@ int test_setup(void** state) {
     expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext_2, &query);
     assert_int_equal(hosts_sync_init(dm, parser), 0);
-    hosts_query_cb(NULL, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", NULL, gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
 
     return 0;
 }

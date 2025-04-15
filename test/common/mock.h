@@ -112,6 +112,9 @@ bool __wrap_gmap_query_open_ext_2(gmap_query_t** query,
                                   gmap_query_cb_t fn,
                                   void* user_data);
 void __wrap_gmap_query_close(gmap_query_t* query);
+void gmap_query_exec_callback(gmap_query_t* query,
+                              const char* key,
+                              gmap_query_action_t action);
 
 
 int __wrap_system(const char* __command);
