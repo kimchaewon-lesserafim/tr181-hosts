@@ -73,6 +73,9 @@
 #include "../common/mock.h"
 #include "../common/common_functions.h"
 
+#include <amxut/amxut_verify.h>
+#include <amxut/amxut_macros.h>
+
 static const char* value = "";
 
 void resolver_add_all_functions(amxo_parser_t* parser) {
@@ -94,6 +97,7 @@ void resolver_add_all_functions(amxo_parser_t* parser) {
     assert_int_equal(amxo_resolver_ftab_add(parser, "hosts_removed", AMXO_FUNC(_hosts_removed)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "RemoveInactiveDevices", AMXO_FUNC(_RemoveInactiveDevices)), 0);
     assert_int_equal(amxo_resolver_ftab_add(parser, "ip_info_updated", AMXO_FUNC(_ip_info_updated)), 0);
+    assert_int_equal(amxo_resolver_ftab_add(parser, "Import", AMXO_FUNC(_Import)), 0);
 }
 
 amxc_var_t* build_check_arg_ac_id(amxd_object_t* ac_obj) {
@@ -199,4 +203,22 @@ void mock_gmap_resolve_match_devices(const char* key, const char* physaddr, gmap
     query.fn(&query, key, &device, start ? gmap_query_expression_start_matching : gmap_query_expression_stop_matching);
 
     amxc_var_clean(&device);
+}
+
+
+void _assert_variant_equal_from_file(const amxc_var_t* value,
+                                     const char* expected,
+                                     const char* file, int line) {
+    /* amxut_verify_variant_from_json_file takes a non-const pointer and does an
+     * in-place variant conversion to json. Therefore, work with a copy to preserve
+     * constness. */
+    amxc_var_t copy;
+
+    _assert_true(value != NULL, "value != NULL", file, line);
+
+    assert_success(amxc_var_init(&copy));
+    assert_success(amxc_var_copy(&copy, value));
+    _assert_int_equal(0, amxut_verify_variant_from_json_file(&copy, expected), file, line);
+
+    amxc_var_clean(&copy);
 }

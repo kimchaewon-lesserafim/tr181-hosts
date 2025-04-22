@@ -1,0 +1,28 @@
+{
+    "type": "upc",
+    "set": {
+        "hgwconfig": {
+            "Hosts": {
+                "Host": [
+                    {
+                        "cpe-Host-15": {
+                            "UserClassID": "userclass-42",
+                            "AddressSource": "static",
+                            "LeaseTimeRemaining": 12,
+                            "VendorClassID": "ABC",
+                            "DeviceReference": ""
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "userflags": "upc,usersetting",
+    "delete": {
+
+    },
+    "add": {
+
+    },
+    "version": "1.0"
+}

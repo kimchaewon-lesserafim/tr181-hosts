@@ -1,0 +1,51 @@
+{
+    "type": "upc",
+    "set": {
+        "hgwconfig": {
+            "Hosts": {
+                "Host": [
+                    {
+                        "cpe-Host-4": {
+                            "UserClassID" :"",
+                            "VendorClassID" :"",
+                            "LeaseTimeRemaining" :0,
+                            "AddressSource" :""
+                        }
+                    },
+                    {
+                        "cpe-Host-1": {
+                            "UserClassID": "",
+                            "VendorClassID": "",
+                            "LeaseTimeRemaining": 86229,
+                            "AddressSource": ""
+                        }
+                    },
+                    {
+                        "cpe-Host-2": {
+                            "UserClassID": "",
+                            "VendorClassID": "",
+                            "LeaseTimeRemaining": 86214,
+                            "AddressSource": "DHCP"
+                        }
+                    },
+                    {
+                        "cpe-Host-5" :{
+                            "UserClassID": "userclass-42",
+                            "VendorClassID": "ABC",
+                            "LeaseTimeRemaining": 12,
+                            "AddressSource": "static"
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "userflags": "upc,usersetting",
+    "delete": {
+
+    },
+    "add": {
+
+    },
+    "version": "1.0"
+}

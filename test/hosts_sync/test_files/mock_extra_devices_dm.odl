@@ -1,0 +1,29 @@
+%populate {
+    object Devices.Device {
+        instance add(5, 'ID-c434b692-66e3-42a8-beef-5e99a7099d15', 'Alias' = "ID-c434b692-66e3-42a8-beef-5e99a7099d15") {
+            parameter Key="ID-c434b692-66e3-42a8-beef-5e99a7099d15";
+            parameter Active=true;
+            parameter Index=2;
+            parameter InterfaceName="ethIntf-ETH2";
+            parameter PhysAddress="80:DE:AD:2E:7D:89";
+        }
+        instance add(6, 'ID-c434b692-66e3-42a8-beef-5e99a7089d16', 'Alias' = "ID-c434b692-66e3-42a8-beef-5e99a7089d16") {
+            parameter Key="ID-c434b692-66e3-42a8-beef-5e99a7089d16";
+            parameter Active=true;
+            parameter Index=3;
+            parameter InterfaceName="";
+            parameter PhysAddress="80:DE:AD:2E:7D:88";
+        }
+        instance add(7, 'ID-c434b692-66e3-42a8-beef-5e99a7089d17', 'Alias' = "ID-c434b692-66e3-42a8-beef-5e99a7089d17") {
+            parameter Key = "ID-c434b692-66e3-42a8-beef-5e99a7089d17";
+            parameter Active = true;
+            parameter Index = 4;
+            parameter Layer1Interface = "Device.WiFi.SSID.1.";
+            parameter PhysAddress="80:DE:AD:2E:7D:87";
+            object SSWSta {
+                parameter AssociatedDevice = "Device.WiFi.AccessPoint.1.AssociatedDevice.1.";
+            }
+        }
+    }
+}
+

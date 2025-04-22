@@ -90,4 +90,10 @@ void mock_gmap_expect_clearTag(const char* the_key,
 
 void mock_gmap_resolve_match_devices(const char* key, const char* physaddr, gmap_query_t query, bool start);
 
+
+void _assert_variant_equal_from_file(const amxc_var_t* value,
+                                     const char* expected,
+                                     const char* file, int line);
+#define assert_variant_equal_from_file(value, expected) _assert_variant_equal_from_file(value, expected, __FILE__, __LINE__)
+
 #endif // __COMMON_FUNCTIONS_H__

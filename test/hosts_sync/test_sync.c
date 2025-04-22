@@ -73,6 +73,7 @@
 
 #include <amxut/amxut_bus.h>
 #include <amxut/amxut_timer.h>
+#include <amxut/amxut_macros.h>
 #include <amxut/amxut_dm.h>
 #include <amxut/amxut_util.h>
 
@@ -81,12 +82,62 @@
 #define NETMODEL_TEST_ODL "../common/mock_netmodel_dm.odl"
 #define HOSTS_DEFINITION_ODL "../../odl/hosts-manager-definitions.odl"
 
+#define TEST_FILES "./test_files"
+
 #define HOSTS_QUERY_EXPRESSION "lan and not self and physical and .Master==\"\""
 
 static amxd_dm_t* dm = NULL;
 static amxo_parser_t* parser = NULL;
 static amxb_bus_ctx_t* bus_ctx = NULL;
-static gmap_query_t query = {0};
+
+
+/**
+ * @brief Mocks the mod_pcm_svc default import implementation.
+ *
+ * @warning
+ * This implementation does not actually restore the data, so any verification
+ * checks afterwards can't include the actual restored data beyond what the custom
+ * gmap-server import implementation can restore.
+ *
+ * @implements amxd_object_fn_t
+ */
+static amxd_status_t s_mock_mod_pcm_pcmimport(UNUSED amxd_object_t* object,
+                                              UNUSED amxd_function_t* func,
+                                              amxc_var_t* args,
+                                              UNUSED amxc_var_t* ret) {
+    const char* source = mock_type(const char*);
+    const char* file = mock_type(const char*);
+    int line = mock_type(int);
+    amxc_var_t* data = GET_ARG(args, "data");
+
+    _assert_variant_equal_from_file(data, source, file, line);
+    return amxd_status_ok;
+}
+
+static void _expect_pcm_import(const char* source,
+                               const char* file,
+                               int line) {
+    assert_non_null(source);
+    will_return(s_mock_mod_pcm_pcmimport, source);
+    will_return(s_mock_mod_pcm_pcmimport, file);
+    will_return(s_mock_mod_pcm_pcmimport, line);
+}
+
+#define expect_pcm_import(source) _expect_pcm_import(source, __FILE__, __LINE__)
+
+static void s_create_pcmimport_function(void) {
+    amxd_object_t* devices_obj = amxd_object_findf(amxd_dm_get_root(amxut_bus_dm()), "Hosts.");
+    amxd_function_t* function = NULL;
+    assert_int_equal(0, amxd_function_new(&function,
+                                          "PcmImport",
+                                          AMXC_VAR_ID_NULL,
+                                          s_mock_mod_pcm_pcmimport));
+    assert_int_equal(0, amxd_function_set_attr(function, amxd_fattr_protected, true));
+    assert_int_equal(0, amxd_function_new_arg(function, "data", AMXC_VAR_ID_HTABLE, NULL));
+    assert_int_equal(0, amxd_function_arg_is_attr_set(function, "data", amxd_aattr_in));
+    assert_int_equal(0, amxd_function_arg_is_attr_set(function, "data", amxd_aattr_mandatory));
+    assert_int_equal(0, amxd_object_add_function(devices_obj, function));
+}
 
 int test_setup(void** state) {
     amxd_object_t* root_obj = NULL;
@@ -111,6 +162,8 @@ int test_setup(void** state) {
     assert_int_equal(amxo_parser_parse_file(parser, NETMODEL_TEST_ODL, root_obj), 0);
     assert_int_equal(amxo_parser_parse_file(parser, MOCK_TEST_ODL, root_obj), 0);
     assert_int_equal(amxo_parser_parse_file(parser, HOSTS_DEFINITION_ODL, root_obj), 0);
+
+    s_create_pcmimport_function();
 
     _dummy_main(0, dm, parser);
 
@@ -488,6 +541,148 @@ void hosts_sync_ip_address(UNUSED void** state) {
 
     gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching);
 
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(hosts_sync_cleanup(), 0);
+}
+
+static int s_call_import(const char* data_file) {
+    amxc_var_t* data = amxut_util_read_json_from_file(data_file);
+
+    amxc_var_t args;
+    amxc_var_t ret;
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+    amxc_var_set_key(&args, "data", data, AMXC_VAR_FLAG_COPY);
+    int status_call = amxb_call(amxb_be_who_has("Hosts"),
+                                "Hosts.",
+                                "Import",
+                                &args,
+                                &ret,
+                                1);
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
+    amxc_var_delete(&data);
+
+    return status_call;
+}
+
+void hosts_sync_restore__ok(UNUSED void** state) {
+    const char* data_file = TEST_FILES "/restore__ok__data.json";
+    const char* import_file = TEST_FILES "/restore__ok__import.json";
+    gmap_query_t query = {0};
+
+    // GIVEN a running hosts manager with a few synced devices
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
+    assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
+
+    amxut_dm_load_odl(TEST_FILES "/mock_extra_devices_dm.odl");
+    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-beef-5e99a7099d15", gmap_query_expression_start_matching);
+    amxut_bus_handle_events();
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-1' && "
+                                  "  PhysAddress=='80:E8:2C:2E:7D:89' && "
+                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.'"
+                                  "]."));
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-2' && "
+                                  "  PhysAddress=='80:E8:2C:2E:7D:88' && "
+                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d13.'"
+                                  "]."));
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-3' && "
+                                  "  PhysAddress=='80:DE:AD:2E:7D:89' && "
+                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-beef-5e99a7099d15.'"
+                                  "]."));
+    assert_null(amxd_dm_findf(dm, "Hosts.Host.cpe-Host-4."));
+    assert_null(amxd_dm_findf(dm, "Hosts.Host.[PhysAddress=='80:E8:2C:2E:7D:87']."));
+    assert_null(amxd_dm_findf(dm, "Hosts.Host.[DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.']."));
+    assert_null(amxd_dm_findf(dm, "Hosts.Host.cpe-Host-5."));
+    assert_null(amxd_dm_findf(dm, "Hosts.Host.[PhysAddress=='80:DE:AD:2E:7D:88']."));
+    assert_null(amxd_dm_findf(dm, "Hosts.Host.[DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-beef-5e99a7089d16.']."));
+
+    // WHEN attempting to import the following devices:
+    //   - A device matching only with the physical address
+    //   - A device without physical address, but with matching device reference
+    //   - a device without physical address, not matching any device reference
+    //     but exists in gmap and hosts under a different reference
+    //   - a device without physical address, not matching any device reference
+    //     nor phys address that was looked up in gmap
+    //   - An unknown device that exists in gmap
+    expect_pcm_import(import_file);
+    assert_success(s_call_import(data_file));
+
+    // THEN the correct host objects are created
+    amxut_bus_handle_events();
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-1' && "
+                                  "  PhysAddress=='80:E8:2C:2E:7D:89' && "
+                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.'"
+                                  "]."));
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-2' && "
+                                  "  PhysAddress=='80:E8:2C:2E:7D:88' && "
+                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d13.'"
+                                  "]."));
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-3' && "
+                                  "  PhysAddress=='80:DE:AD:2E:7D:89' && "
+                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-beef-5e99a7099d15.'"
+                                  "]."));
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-4' && "
+                                  "  PhysAddress=='80:E8:2C:2E:7D:87' && "
+                                  "  DeviceReference==''"
+                                  "]."));
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-5' && "
+                                  "  PhysAddress=='80:DE:AD:2E:7D:88' && "
+                                  "  DeviceReference==''"
+                                  "]."));
+
+    // WHEN the corresponding gmap query event is then fired
+    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", gmap_query_expression_start_matching);
+    amxut_bus_handle_events();
+
+    // THEN the pre-created device is synced
+    assert_non_null(amxd_dm_findf(dm,
+                                  "Hosts.Host.["
+                                  "  Alias=='cpe-Host-4' && "
+                                  "  PhysAddress=='80:E8:2C:2E:7D:87' && "
+                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.'"
+                                  "]."));
+
+    // cleanup
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(hosts_sync_cleanup(), 0);
+}
+
+void hosts_sync_restore__error(UNUSED void** state) {
+    const char* data_file = TEST_FILES "/restore__error__data.json";
+    gmap_query_t query = {0};
+
+    // GIVEN a running hosts manager with a few synced devices
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
+    assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
+
+    amxut_bus_handle_events();
+    // WHEN attempting to import a device without PhysAddress or device reference:
+    /* Don't expect_pcm_import(import_file); */
+    assert_int_not_equal(0, s_call_import(data_file));
+
+    // cleanup
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(hosts_sync_cleanup(), 0);
 }

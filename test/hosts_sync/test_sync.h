@@ -83,6 +83,8 @@ void hosts_sync_tag_untag(void** state);
 void hosts_sync_wifi_device(void** state);
 void hosts_sync_config(void** state);
 void hosts_sync_ip_address(void** state);
+void hosts_sync_restore__ok(void** state);
+void hosts_sync_restore__error(void** state);
 
 #ifdef __cplusplus
 }
