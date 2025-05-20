@@ -1,0 +1,148 @@
+name: hosts-manager
+short_description: "Implementation of Device.Hosts of the TR-181 datamodel"
+long_description: ""
+
+type: plugin
+category: tr181-manager
+
+urls:
+  opensource: "https://gitlab.com/prpl-foundation/components/core/plugins/tr181-hosts"
+
+licenses:
+  - name: "BSD-2-Clause-Patent"
+    holder: "SoftAtHome"
+    
+configs:
+  CONFIG_SAH_SERVICES_AMX-HOSTS-MANAGER:
+    super: True
+    default: y
+    type: bool
+    description: "TR-181 Device.Hosts datamodel implementation"
+  CONFIG_SAH_SERVICES_AMX-HOSTS-MANAGER_RUN_AS_USER:
+    depends: CONFIG_SAH_SERVICES_AMX-HOSTS-MANAGER
+    default: "tr181_app"
+    type: string
+    description: "User will be used for the hosts-manager plugin"
+  CONFIG_SAH_SERVICES_AMX-HOSTS-MANAGER_RUN_AS_GROUP:
+    depends: CONFIG_SAH_SERVICES_AMX-HOSTS-MANAGER
+    default: "tr181_app"
+    type: string
+    description: "Group will be used for the hosts-manager plugin"
+
+makefiles:
+  compile:
+    - directory: "mod-scheduler-amxp/src"
+    - directory: "src"
+    - directory: "odl"
+  clean:
+    - directory: "mod-scheduler-amxp/src"
+    - directory: "src"
+    - directory: "odl"
+    - directory: "test"
+    - directory: "doc"
+  doc:
+    - directory: "doc"
+      target: "doc"
+  test:
+    - directory: "test"
+      target: "run"
+    - directory: "test"
+      target: "coverage"
+    - directory: "mod-scheduler-amxp/test"
+      target: "run"
+    - directory: "mod-scheduler-amxp/test"
+      target: "coverage"
+
+artifacts:
+  - source: "odl/hosts-manager-definitions.odl"
+    destination: "/etc/amx/$(COMPONENT)/hosts-manager-definitions.odl"
+    permissions: "0644"
+  - source: "odl/$(COMPONENT)_mapping.odl"
+    destination: "/etc/amx/tr181-device/extensions/01_device-hosts_mapping.odl"
+    permissions: "0644"
+  - source: "odl/$(COMPONENT)_caps.odl"
+    destination: "/etc/amx/$(COMPONENT)/$(COMPONENT)_caps.odl"
+    permissions: "0644"
+  - source: "odl/defaults.d/*"
+    destination: "/etc/amx/$(COMPONENT)/$(COMPONENT)_defaults/"
+    permissions: "0644"
+  - source: "odl/hosts-manager.odl"
+    destination: "/etc/amx/$(COMPONENT)/hosts-manager.odl"
+    permissions: "0644"
+  - source: "odl/hosts-accesscontrol-definitions.odl"
+    destination: "/etc/amx/$(COMPONENT)/hosts-accesscontrol-definitions.odl"
+    permissions: "0644"
+  - source: "odl/hosts-definitions.odl"
+    destination: "/etc/amx/$(COMPONENT)/hosts-definitions.odl"
+    permissions: "0644"
+  - source: "/usr/bin/amxrt"
+    destination: "$(BINDIR)/$(COMPONENT)"
+    symbolic: "True"
+  - source: "output/$(MACHINE)/mod-scheduler-amxp.so"
+    destination: "/usr/lib/amx/$(COMPONENT)/modules/mod-scheduler-amxp.so"
+    permissions: "0644"
+    version: False
+  - source: "output/$(MACHINE)/$(COMPONENT).so"
+    destination: "/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so"
+    permissions: "0644"
+    version: False
+  - source: "acl/admin/$(COMPONENT).json"
+    destination: "$(ACLDIR)/admin/$(COMPONENT).json"
+    permissions: "0660"
+  - source: "scripts/$(COMPONENT).sh"
+    destination: "$(INITDIR)/$(COMPONENT)"
+    permissions: "0755"
+    procmon: True
+    debug:
+      order: 12
+    init:
+      start: 83
+      stop: 12
+    backup:
+      order: 12
+
+dependencies:
+  compile:
+    - name: "libamxb"
+      min: "*"
+    - name: "libamxc"
+      min: "*"
+    - name: "libamxd"
+      min: "*"
+    - name: "libamxo"
+      min: "*"
+    - name: "libamxs"
+      min: "*"
+    - name: "libamxm"
+      min: "*"
+    - name: "libgmap-client"
+      min: "*"
+    - name: "libsahtrace"
+      min: "*"
+    - name: "mod-dmext"
+      min: "*"
+    - name: "libnetmodel"
+      min: "*"
+    - name: "libtr181-schedules"
+      min: "*"
+  runtime:
+    - name: "libamxc"
+    - name: "libamxd"
+    - name: "libamxo"
+    - name: "libamxs"
+    - name: "libamxm"
+    - name: "libgmap-client"
+    - name: "libsahtrace"
+    - name: "libnetmodel"
+    - name: "mod-dmext"
+    - name: "gmap-client"
+    - name: "gmap-mod-ethernet-dev"
+    - name: "gmap-mod-name-selector"
+    - name: "gmap-mod-self"
+    - name: "gmap-server"
+    - name: "libtr181-schedules"
+doc:
+    parser: "amx"
+    odl:
+      - "odl/$(COMPONENT).odl"
+      - "odl/$(COMPONENT)_definition.odl"
