@@ -1,7 +1,2 @@
-variables:
-  BUILD_TARGET: hosts-manager
-  BUILD_DEPS: libamxb libamxc libamxd libamxj libamxm libamxo libamxp sah-lib-sahtrace-dev mod-dmext
-  TEST_DEPS: "libamxut amxb-dummy"
-
 include:
-  - remote: 'https://gitlab.com/soft.at.home/ci/gitlab-ci/raw/main/ambiorix-default-pipeline.yml'
+  - remote: 'https://gitlab.com/prpl-foundation/tooling/yml-templates/raw/main/.component-pipeline.yml'
