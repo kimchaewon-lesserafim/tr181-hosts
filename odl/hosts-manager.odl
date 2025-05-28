@@ -1,6 +1,7 @@
 #!/usr/bin/amxrt
 
 #include "mod_sahtrace.odl";
+#include "mod_apparmor.odl";
 #include "global_variables.odl";
 
 %config {
