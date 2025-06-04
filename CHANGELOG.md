@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.13.0 - 2025-06-04(06:57:08 +0000)
+
+### Other
+
+- [AppAmor][tr181-hosts] AppAmor profile should be created for tr181-hosts
+
 ## Release v0.12.3 - 2025-05-22(10:07:08 +0000)
 
 ### Other
