@@ -75,7 +75,6 @@ amxd_status_t _check_overlapping_rules(UNUSED amxd_object_t* const object,
                                        UNUSED void* priv) {
     amxd_status_t ret = amxd_status_unknown_error;
     amxd_object_t* hosts_tmpl = NULL;
-    amxc_var_t* prefix = get_prefix_var();
     const char* mac_addr = NULL;
     const char* mac_mask = NULL;
     amxc_string_t phys_mask_name;
@@ -87,7 +86,7 @@ amxd_status_t _check_overlapping_rules(UNUSED amxd_object_t* const object,
     hosts_tmpl = amxd_object_get_parent(object);
     when_null_trace(hosts_tmpl, exit, ERROR, "Cannot get all hosts control access object");
 
-    amxc_string_setf(&phys_mask_name, "%sPhysAddressMask", amxc_var_constcast(cstring_t, prefix));
+    amxc_string_setf(&phys_mask_name, "PhysAddressMask");
 
     if(strcmp(amxd_param_get_name(p), "PhysAddress") == 0) {
         mac_addr = GET_CHAR(args, NULL);

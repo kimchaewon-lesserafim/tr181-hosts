@@ -69,7 +69,6 @@
 
 static amxd_object_t* find_ac_by_host(amxd_object_t* host_obj) {
     amxd_object_t* acs_obj = amxd_object_findf(host_obj, ".^.^.AccessControl.");
-    amxc_var_t* prefix = get_prefix_var();
     amxc_string_t phys_mask_name;
     amxd_object_t* ac_obj = NULL;
     const char* host_mac = NULL;
@@ -79,8 +78,7 @@ static amxd_object_t* find_ac_by_host(amxd_object_t* host_obj) {
 
     when_null_trace(acs_obj, exit, WARNING, "Cannot get list of access controller object");
 
-    when_null_trace(prefix, exit, ERROR, "No prefix given");
-    amxc_string_setf(&phys_mask_name, "%sPhysAddressMask", amxc_var_constcast(cstring_t, prefix));
+    amxc_string_setf(&phys_mask_name, "PhysAddressMask");
 
     host_mac = GET_CHAR(amxd_object_get_param_value(host_obj, "PhysAddress"), NULL);
     when_str_empty_trace(host_mac, exit, ERROR, "Cannot get the phys address of the host");
