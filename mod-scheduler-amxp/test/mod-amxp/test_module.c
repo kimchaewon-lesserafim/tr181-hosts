@@ -137,6 +137,8 @@ void test_has_functions(UNUSED void** state) {
     assert_true(amxm_has_function(MOD_NAME, MOD_SCHEDULER_CTRL, "scheduler-add-schedule"));
     assert_true(amxm_has_function(MOD_NAME, MOD_SCHEDULER_CTRL, "scheduler-change-schedule"));
     assert_true(amxm_has_function(MOD_NAME, MOD_SCHEDULER_CTRL, "scheduler-remove-schedule"));
+    assert_true(amxm_has_function(MOD_NAME, MOD_SCHEDULER_CTRL, "scheduler-check-schedule"));
+    assert_true(amxm_has_function(MOD_NAME, MOD_SCHEDULER_CTRL, "scheduler-recalculate-schedule"));
 }
 
 void test_can_close_module(UNUSED void** state) {
@@ -365,7 +367,7 @@ void test_remove_schedule_item_with_invalid_values_fails(UNUSED void** state) {
     amxc_var_clean(&ret);
 }
 
-void test_can_remove_not_exising_schedule_item(UNUSED void** state) {
+void test_can_remove_not_existing_schedule_item(UNUSED void** state) {
     amxc_var_t var;
     amxc_var_t* schedule = NULL;
     amxc_var_t ret;

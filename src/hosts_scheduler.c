@@ -171,7 +171,7 @@ int hosts_scheduler_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxm_module_add_function(mod, "ac-start-interval", hosts_accesscontroller_start_interval_wrapper);
     amxm_module_add_function(mod, "ac-end-interval", hosts_accesscontroller_end_interval_wrapper);
 
-    //Wait for Time.Status to get to Synchronized
+    // Wait for Time.Status to get to Synchronized
     wait_for_time();
 
     // Init Library for ScheduleRef
@@ -240,9 +240,9 @@ exit:
 }
 
 /* Check if there is a schedule that is currently active. */
-bool hosts_scheduler_check_ac_schedule(amxd_object_t* ac_obj) {
+int hosts_scheduler_check_ac_schedule(amxd_object_t* ac_obj) {
     int rv = -1;
-    bool act = true;
+    int act = -1;
     amxc_var_t args;
     amxc_var_t ret;
 
@@ -254,7 +254,7 @@ bool hosts_scheduler_check_ac_schedule(amxd_object_t* ac_obj) {
     when_false_trace(scheduler.mod_are_loaded, exit, ERROR, "MOD is not loaded");
     rv = amxm_execute_function(scheduler.controller, MOD_SCHEDULER_CTRL, "scheduler-check-schedule", &args, &ret);
     when_failed_trace(rv, exit, ERROR, "scheduler-check-schedule from '%s' failed", scheduler.controller);
-    act = amxc_var_constcast(bool, &ret);
+    act = amxc_var_constcast(int32_t, &ret);
 
 exit:
     amxc_var_clean(&ret);

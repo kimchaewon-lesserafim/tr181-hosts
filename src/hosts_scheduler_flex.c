@@ -131,8 +131,8 @@ void hosts_scheduler_flex_time_start_day(amxd_object_t* ac_sched_obj) {
     SAH_TRACEZ_INFO(ME, "Day started or schedule just added/changed '%s' - initiate flex timer",
                     schedule_id);
 
-    // A access control schedule without a starttime will allow the devices all day
-    // when the timer expires the devices is blocked for the rest of the day active or inactive
+    // An access control schedule without a starttime will allow the devices all day
+    // when the timer expires the devices are blocked for the rest of the day active or inactive
     amxp_timer_start(tr->timer, tr->remaining_time * 1000);
 
     amxc_var_for_each(entry, info->lan_devices_ht) {

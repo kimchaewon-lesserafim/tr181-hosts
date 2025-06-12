@@ -86,10 +86,13 @@ void _ac_event_schedule_added(UNUSED const cstring_t const event_name,
     when_null_trace(info->lan_devices_ht, exit, ERROR, "No devices attached to the access control object");
     when_true_trace(schedule_ref_used(ac_obj), exit, WARNING, "Not using Schedule since ScheduleRef is filled in");
 
-    // if enabled block by default, timer will reverse if needed
+    // If enabled block by default, timer will reverse if needed
     if(amxd_object_get_value(bool, schedule_obj, "Enable", NULL)) {
-        amxc_var_for_each(entry, info->lan_devices_ht) {
-            when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+        // More logical would be to check if an enabled instance is already available
+        if(hosts_scheduler_check_ac_schedule(ac_obj) != 1) {
+            amxc_var_for_each(entry, info->lan_devices_ht) {
+                when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+            }
         }
     }
 
@@ -143,10 +146,13 @@ void _ac_event_scheduleref_changed(UNUSED const char* const event_name,
                 info->tr = NULL;
             }
 
-            // if enabled block by default, timer will reverse if needed
+            // If enabled block by default, timer will reverse if needed
             if(amxd_object_get_value(bool, schedule_obj, "Enable", NULL)) {
-                amxc_var_for_each(entry, info->lan_devices_ht) {
-                    when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+                // More logical would be to check if an enabled instance is already available
+                if(hosts_scheduler_check_ac_schedule(ac_obj) != 1) {
+                    amxc_var_for_each(entry, info->lan_devices_ht) {
+                        when_failed_trace(hosts_accesscontroller_block_host(ac_obj, amxc_var_key(entry)), exit, ERROR, "Cannot block host %s", amxc_var_key(entry));
+                    }
                 }
             }
 

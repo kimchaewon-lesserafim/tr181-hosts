@@ -78,7 +78,7 @@ void test_can_change_schedule_item(void** state);
 void test_changing_not_existing_schedule_item_adds_new(void** state);
 void test_can_remove_schedule_item(void** state);
 void test_remove_schedule_item_with_invalid_values_fails(void** state);
-void test_can_remove_not_exising_schedule_item(void** state);
+void test_can_remove_not_existing_schedule_item(void** state);
 void test_can_close_module(void** state);
 void test_reset_scheduler_with_missing_argument_fails(void** state);
 void test_can_reset_scheduler(void** state);

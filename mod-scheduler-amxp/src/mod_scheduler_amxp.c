@@ -131,7 +131,7 @@ static void callback_enable_disable_address(const char* const sig_name,
             }
         }
     } else {
-        // When there are overlapping schedule items (in time) multiple stop evens
+        // When there are overlapping schedule items (in time) multiple stop events
         // will be received, only de-active when the last is stopped.
         ac_schedule->active--;
 
@@ -183,7 +183,7 @@ int scheduler_reset_amxp(UNUSED const char* function_name,
                          UNUSED amxc_var_t* args,
                          UNUSED amxc_var_t* ret) {
     // when resetting a scheduler, one key is needed:
-    // 1. the access controle key (is the access control physaddress)
+    // 1. the access control key (is the access control physaddress)
     int rv = -1;
     const char* ac_id = GET_CHAR(args, "AccessControlId");
     ac_schedule_t* ac_schedule = NULL;
@@ -208,14 +208,14 @@ int scheduler_check_schedule_amxp(UNUSED const char* function_name,
     const char* ac_id = GET_CHAR(args, "AccessControlId");
     ac_schedule_t* ac_schedule = NULL;
 
-    amxc_var_set(bool, ret, true);
+    amxc_var_set(int32_t, ret, 1);
     when_str_empty_trace(ac_id, exit, ERROR, "Missing argument 'AccessControlId'");
 
     ac_schedule = scheduler_fetch(ac_id);
     rv = 0;
     when_null_trace(ac_schedule, exit, WARNING, "Failed to fetch scheduler for '%s', maybe no schedules available", ac_id);
     if(ac_schedule->active <= 0) {
-        amxc_var_set(bool, ret, false);
+        amxc_var_set(int32_t, ret, 0);
     }
 
 exit:
@@ -226,8 +226,8 @@ int scheduler_add_or_change_schedule_amxp(const char* function_name,
                                           amxc_var_t* args,
                                           UNUSED amxc_var_t* ret) {
     // when adding a schedule, one key is mandatory, the other can be optional:
-    // 1. the access controle key (is the access control alias) => mandatory
-    // 2. the schedule item key - this is the  access control schedule alias => optional
+    // 1. the access control key (is the access control alias) => mandatory
+    // 2. the schedule item key - this is the access control schedule alias => optional
     int rv = -1;
     const char* ac_id = GET_CHAR(args, "AccessControlId");
     const char* schedule_id = GETP_CHAR(args, "schedule.ScheduleId");
@@ -278,8 +278,8 @@ int scheduler_remove_schedule_amxp(UNUSED const char* function_name,
                                    amxc_var_t* args,
                                    UNUSED amxc_var_t* ret) {
     // when adding or updating a schedule, two keys are needed:
-    // 1. the access controle key (is the access control physaddress)
-    // 2. the schedule item key - this is the  access control schedule alias
+    // 1. the access control key (is the access control physaddress)
+    // 2. the schedule item key - this is the access control schedule alias
     int rv = -1;
     const char* ac_id = GET_CHAR(args, "AccessControlId");
     const char* schedule_id = GETP_CHAR(args, "schedule.ScheduleId");

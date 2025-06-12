@@ -135,7 +135,7 @@ int hosts_accesscontrol_enforce(amxd_object_t* ac_obj, const char* dev_key, UNUS
                 amxc_llist_t paths;
                 amxc_llist_init(&paths);
                 amxd_object_resolve_pathf(schedule_templ, &paths, "[Enable==true].");
-                if(!amxc_llist_is_empty(&paths) && !hosts_scheduler_check_ac_schedule(ac_obj)) {
+                if(!amxc_llist_is_empty(&paths) && (hosts_scheduler_check_ac_schedule(ac_obj) != 1)) {
                     allow_access = false;
                     SAH_TRACEZ_INFO(ME, "An enabled schedule instance is not available");
                 }

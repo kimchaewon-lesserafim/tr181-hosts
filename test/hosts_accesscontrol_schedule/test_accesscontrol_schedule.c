@@ -195,7 +195,7 @@ void hosts_can_add_schedule(void** state) {
     ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.1.");
     assert_non_null(ac_sched_obj);
 
-    // 2. the device will be blocked by default, the scheduler will unblock if needed.
+    // 2. The device will be blocked by default, the scheduler will unblock if needed.
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
     // 3. The add instance event should be handled and the scheduler add function must be called
@@ -230,12 +230,11 @@ void hosts_can_change_schedule(void** state) {
     assert_int_equal(amxb_set(bus_ctx, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.1.", &params, &ret, 5), 0);
 
     // 1. The schedule object should be changed
-
-    // 2. the scheduler change function must be called
     expect_string(dummy_func, function_name, "scheduler-change-schedule");
     check_data = build_check_arg(ac_obj, ac_sched_obj);
     expect_check(dummy_func, args, check_args, check_data);
 
+    // 2. The scheduler change function must be called
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
     expect_string(dummy_func, function_name, "scheduler-change-schedule");
     check_data = build_check_arg(ac_obj, NULL);
@@ -269,7 +268,7 @@ void hosts_can_remove_schedule(void** state) {
     ac_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].");
     ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.1.");
     check_data = build_check_arg(ac_obj, ac_sched_obj);
-    // only the schedule-id is passed - so remove all others
+    // Only the schedule-id is passed - so remove all others
     remove_schedule_data_from_check_args(check_data, var);
 
     // When changing an accesscontrol schedule on accesscontrol with policy allow
@@ -279,7 +278,7 @@ void hosts_can_remove_schedule(void** state) {
     ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.1.");
     assert_null(ac_sched_obj);
 
-    // 2. the scheduler change function must be called
+    // 2. The scheduler change function must be called
     mock_gmap_expect_clearTag("the_key", "wanblock", NULL, gmap_traverse_this);
     expect_string(dummy_func, function_name, "scheduler-remove-schedule");
     expect_check(dummy_func, args, check_args, check_data);
@@ -313,7 +312,7 @@ void hosts_can_add_schedule_with_empty_starttime(void** state) {
     ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.2.");
     assert_non_null(ac_sched_obj);
 
-    // 2. the device will be blocked by default, the scheduler will unblock if needed.
+    // 2. The device will be blocked by default, the scheduler will unblock if needed.
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
     // 3. The add instance event should be handled and the scheduler add function must be called
@@ -365,7 +364,7 @@ void hosts_can_add_schedule_with_empty_starttime_for_other_day(void** state) {
     ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.4.");
     assert_non_null(ac_sched_obj);
 
-    // 2. the device will be blocked by default, the scheduler will unblock if needed.
+    // 2. The device will be blocked by default, the scheduler will unblock if needed.
     mock_gmap_expect_setTag("the_key", "wanblock", NULL, gmap_traverse_this);
 
     // 3. The add instance event should be handled and the scheduler add function must be called
@@ -397,7 +396,7 @@ void hosts_can_start_schedule_with_empty_starttime(void** state) {
     amxc_var_clean(&ret);
 }
 
-void hosts_add_incative_host_for_active_schedule_with_empty_starttime(void** state) {
+void hosts_add_inactive_host_for_active_schedule_with_empty_starttime(void** state) {
     amxd_trans_t transaction;
     amxd_trans_init(&transaction);
     amxd_trans_set_attr(&transaction, amxd_tattr_change_ro, true);
@@ -462,7 +461,7 @@ void hosts_can_change_schedule_with_empty_starttime(void** state) {
     ac_sched_obj = amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.2.");
     check_data = build_check_arg(ac_obj, ac_sched_obj);
 
-    // only the schedule-id is passed - so remove all others
+    // Only the schedule-id is passed - so remove all others
     remove_schedule_data_from_check_args(check_data, var);
     expect_string(dummy_func, function_name, "scheduler-remove-schedule");
     expect_check(dummy_func, args, check_args, check_data);
@@ -593,12 +592,12 @@ void hosts_ignore_schedule_since_schedule_ref_present_with_active_status(void** 
     // 1. The scheduler module is no longer used, so the 2 schedules of this accesscontrol object are removed from the module
     expect_string(dummy_func, function_name, "scheduler-remove-schedule");
     check_data = build_check_arg(ac_obj, amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.[Alias == 'cpe-Schedule-2']."));
-    // only the schedule - id is passed - so remove all others
+    // Only the schedule - id is passed - so remove all others
     remove_schedule_data_from_check_args(check_data, var);
     expect_check(dummy_func, args, check_args, check_data);
     expect_string(dummy_func, function_name, "scheduler-remove-schedule");
     check_data2 = build_check_arg(ac_obj, amxd_dm_findf(dm, "Hosts.AccessControl.[PhysAddress == '80:E8:2C:2E:00:01'].Schedule.[Alias == 'cpe-Schedule-4']."));
-    // only the schedule - id is passed - so remove all others
+    // Only the schedule - id is passed - so remove all others
     remove_schedule_data_from_check_args(check_data2, var);
     expect_check(dummy_func, args, check_args, check_data2);
     amxut_bus_handle_events();

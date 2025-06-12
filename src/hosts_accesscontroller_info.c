@@ -156,7 +156,7 @@ exit:
 
 /**
  * @brief
- * Allocates and populates the memory used by a access control private data.
+ * Allocates and populates the memory used by an access control private data.
  *
  * @param host_ac The related host access controller object.
  * @return host_ac_info* Pointer to pool item, NULL elsewhere

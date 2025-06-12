@@ -81,7 +81,7 @@ int main(void) {
         cmocka_unit_test(test_can_change_schedule_item),
         cmocka_unit_test(test_can_remove_schedule_item),
         cmocka_unit_test(test_remove_schedule_item_with_invalid_values_fails),
-        cmocka_unit_test(test_can_remove_not_exising_schedule_item),
+        cmocka_unit_test(test_can_remove_not_existing_schedule_item),
         cmocka_unit_test(test_can_reset_scheduler),
         cmocka_unit_test(test_reset_scheduler_with_missing_argument_fails),
     };

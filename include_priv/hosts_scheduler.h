@@ -133,7 +133,7 @@ PRIVATE
 void hosts_scheduler_flex_stop_timer(amxd_object_t* ac_obj);
 
 PRIVATE
-bool hosts_scheduler_check_ac_schedule(amxd_object_t* ac_obj);
+int hosts_scheduler_check_ac_schedule(amxd_object_t* ac_obj);
 
 #ifdef __cplusplus
 }

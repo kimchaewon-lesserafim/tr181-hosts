@@ -82,7 +82,7 @@ void hosts_can_start_other_schedule_with_empty_starttime(void** state);
 void hosts_ignore_schedule_since_schedule_ref_present_with_active_status(void** state);
 void hosts_ignore_schedule_since_schedule_ref_present_with_not_active_status(void** state);
 void hosts_start_schedule_since_schedule_ref_is_removed(void** state);
-void hosts_add_incative_host_for_active_schedule_with_empty_starttime(void** state);
+void hosts_add_inactive_host_for_active_schedule_with_empty_starttime(void** state);
 void hosts_activate_host_for_active_schedule_with_empty_starttime(void** state);
 void hosts_can_change_schedule_with_empty_starttime(void** state);
 
