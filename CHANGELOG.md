@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.13.1 - 2025-06-12(12:46:43 +0000)
+
+### Other
+
+- [PRPL_SAFRAN] AccessControl and Schedules are not correctly applied
+
 ## Release v0.13.0 - 2025-06-04(06:57:08 +0000)
 
 ### Other
