@@ -663,6 +663,11 @@ void hosts_sync_restore__ok(UNUSED void** state) {
                                   "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.'"
                                   "]."));
 
+    // Verify PhysAddress content in Host object is upper-cased
+    amxd_object_t* host_obj = amxd_dm_findf(dm, "Hosts.Host.cpe-Host-1.");
+    assert_non_null(host_obj);
+    assert_string_equal(GET_CHAR(amxd_object_get_param_value(host_obj, "PhysAddress"), NULL), "80:E8:2C:2E:7D:89");
+
     // cleanup
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(hosts_sync_cleanup(), 0);

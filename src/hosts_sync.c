@@ -177,6 +177,12 @@ static int hosts_create_object(const char* physaddr,
     int host_index = 0;
     amxd_trans_t trans;
     amxd_object_t* hostobject = NULL;
+    amxc_string_t mac;
+
+    amxc_string_init(&mac, 0);
+    amxc_string_set(&mac, physaddr);
+    when_failed_trace(amxc_string_to_upper(&mac), exit, ERROR, "Failed to convert physaddr to uppercase");
+    physaddr = amxc_string_get(&mac, 0);
 
     hostobject = hosts_find_host_obj(aliaspath, physaddr);
     if(hostobject != NULL) {
@@ -216,6 +222,7 @@ static int hosts_create_object(const char* physaddr,
     }
 
 exit:
+    amxc_string_clean(&mac);
     return host_index;
 }
 
@@ -713,14 +720,27 @@ static int hosts_sync_import_find_gmap_physaddr(const char* device_reference,
                                                 amxc_var_t* ret) {
     int status = -1;
     amxc_string_t path;
+    amxc_var_t* mac = NULL;
+    amxc_string_t mac_add;
 
+    amxc_string_init(&mac_add, 0);
     amxc_string_init(&path, 0);
     amxc_string_set(&path, device_reference);
     amxc_string_append(&path, "PhysAddress", 11);
 
     status = amxb_get(hosts_gmap_handles.ctx, amxc_string_get(&path, 0), 0, ret, gmap_get_timeout());
 
+    mac = GET_ARG(amxc_var_get_first(amxc_var_get_first(ret)), "PhysAddress");
+    if(mac != NULL) {
+        amxc_string_set(&mac_add, GET_CHAR(mac, NULL));
+        status = amxc_string_to_upper(&mac_add);
+        when_failed_trace(status, exit, ERROR, "Failed to convert mac: [%s] to uppercase", GET_CHAR(mac, NULL));
+        amxc_var_push(cstring_t, mac, amxc_string_take_buffer(&mac_add));
+    }
+
+exit:
     amxc_string_clean(&path);
+    amxc_string_clean(&mac_add);
     return status;
 }
 
@@ -768,7 +788,15 @@ static int hosts_sync_import_host(amxc_var_t* container) {
     const char* device_reference = GET_CHAR(host, "DeviceReference");
     const char* physical_address = GET_CHAR(host, "PhysAddress");
     amxd_object_t* host_object = NULL;
+    amxc_string_t mac;
 
+    amxc_string_init(&mac, 0);
+
+    if((physical_address != NULL) && (*physical_address != '\0')) {
+        amxc_string_set(&mac, physical_address);
+        when_failed_trace(amxc_string_to_upper(&mac), exit, ERROR, "Failed to convert physaddr to uppercase");
+        physical_address = amxc_string_get(&mac, 0);
+    }
     /* Prefer matching the physical address. Device references may change across
      * hard resets while devices that don't randomize their mac will keep matching.
      */
@@ -855,6 +883,7 @@ old_host:
 
 exit:
     amxc_var_delete(&tmp);
+    amxc_string_clean(&mac);
     return status;
 }
 
