@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.14.0 - 2025-06-17(11:39:05 +0000)
+
+### Other
+
+- Enforce upper-case PhysAddress content
+
 ## Release v0.13.1 - 2025-06-12(12:46:43 +0000)
 
 ### Other
