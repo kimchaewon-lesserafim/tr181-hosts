@@ -228,16 +228,19 @@ exit:
 
 static void delete_item(amxc_llist_it_t* it) {
     hosts_sync_info_t* info = amxc_llist_it_get_data(it, hosts_sync_info_t, it);
-    if(info != NULL) {
-        amxs_sync_ctx_stop_sync(info->ctx);
-        amxs_sync_ctx_delete(&info->ctx);
-        netmodel_closeQuery(info->query);
-        hosts_delete_object(info->host_index);
-        free(info->device_path);
-        free(info->host_path);
-        free(info);
-        SAH_TRACEZ_INFO(ME, "Removed a Host");
-    }
+
+    when_null(it, exit);
+
+    amxs_sync_ctx_stop_sync(info->ctx);
+    amxs_sync_ctx_delete(&info->ctx);
+    netmodel_closeQuery(info->query);
+    hosts_delete_object(info->host_index);
+    free(info->device_path);
+    free(info->host_path);
+    free(info);
+
+exit:
+    return;
 }
 
 static amxs_status_t sync_param_action_cb(UNUSED const amxs_sync_entry_t* entry, UNUSED amxs_sync_direction_t direction, amxc_var_t* data, UNUSED void* priv) {
