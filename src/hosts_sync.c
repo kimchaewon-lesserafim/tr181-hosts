@@ -541,11 +541,13 @@ static void hosts_set_sync_parameters(amxs_sync_ctx_t* ctx) {
     amxs_sync_object_new_copy(&obj, "IPv4Address.", "IPv4Address.", AMXS_SYNC_DEFAULT);
     amxs_sync_object_add_new_copy_param(obj, "Address", "IPAddress", AMXS_SYNC_DEFAULT);
     amxs_sync_object_add_new_copy_param(obj, "Scope", "Scope", AMXS_SYNC_DEFAULT);
+    amxs_sync_object_add_new_copy_param(obj, "Status", "Status", AMXS_SYNC_DEFAULT);
     amxs_sync_ctx_add_object(ctx, obj);
 
     amxs_sync_object_new_copy(&obj, "IPv6Address.", "IPv6Address.", AMXS_SYNC_DEFAULT);
     amxs_sync_object_add_new_copy_param(obj, "Address", "IPAddress", AMXS_SYNC_DEFAULT);
     amxs_sync_object_add_new_copy_param(obj, "Scope", "Scope", AMXS_SYNC_DEFAULT);
+    amxs_sync_object_add_new_copy_param(obj, "Status", "Status", AMXS_SYNC_DEFAULT);
     amxs_sync_ctx_add_object(ctx, obj);
 
     amxs_sync_object_new_copy(&obj, "SSWSta.", ".", AMXS_SYNC_DEFAULT);

@@ -118,23 +118,38 @@ exit:
 }
 
 static const char* hosts_get_primary_ip(const amxd_object_t* ip_addr) {
-    const char* global_address = NULL;
-    const char* other_address = NULL;
+    /* Priorities of different aspects of an address. The final priority is a sum
+     * of the priorities of components. */
+    typedef enum _priority {
+        EMPTY = -1,
+        ZERO = 0,
+        GLOBAL = 1,
+        REACHABLE = 2,
+    } address_priority_t;
+
+    address_priority_t best_priority = EMPTY;
+    const char* best_address = NULL;
 
     amxd_object_for_each(instance, it, ip_addr) {
         amxd_object_t* inst = amxc_container_of(it, amxd_object_t, it);
+        address_priority_t priority = ZERO;
         const char* scope = GET_CHAR(amxd_object_get_param_value(inst, "Scope"), NULL);
+        const char* status = GET_CHAR(amxd_object_get_param_value(inst, "Status"), NULL);
         const char* addr = GET_CHAR(amxd_object_get_param_value(inst, "IPAddress"), NULL);
 
         if((scope != NULL) && (strcmp(scope, "global") == 0)) {
-            global_address = addr;
-            break;
-        } else {
-            other_address = addr;
+            priority += GLOBAL;
+        }
+        if((status != NULL) && (strcmp(status, "reachable") == 0)) {
+            priority += REACHABLE;
+        }
+        if(priority > best_priority) {
+            best_priority = priority;
+            best_address = addr;
         }
     }
 
-    return global_address != NULL ? global_address : other_address;
+    return best_address;
 }
 
 static void hosts_dm_set_primary_ip(amxd_object_t* obj) {

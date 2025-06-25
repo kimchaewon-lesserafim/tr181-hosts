@@ -188,6 +188,7 @@
                 }
 
                 %protected %read-only string Scope = "";
+                %protected %read-only string Status = "";
             }
 
             /**
@@ -210,6 +211,7 @@
                 }
 
                 %protected %read-only string Scope = "";
+                %protected %read-only string Status = "";
             }
 
             /**
