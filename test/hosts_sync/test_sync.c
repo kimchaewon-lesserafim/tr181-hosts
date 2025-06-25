@@ -539,6 +539,20 @@ void hosts_sync_ip_address(UNUSED void** state) {
     addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
     assert_string_equal(addr, "192.168.42.42");
 
+    // Add IPv4 192.168.42.44 with Scope = link and Status reachable
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_add_inst(&trans, 0, "reachable");
+    amxd_trans_set_value(cstring_t, &trans, "Address", "192.168.42.44");
+    amxd_trans_set_value(cstring_t, &trans, "Scope", "link");
+    amxd_trans_set_value(cstring_t, &trans, "Status", "reachable");
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+
+    // IPAddress should now be 192.168.42.44
+    amxut_bus_handle_events();
+    addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
+    assert_string_equal(addr, "192.168.42.44");
+
     gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching);
 
     expect_value(__wrap_gmap_query_close, query, &query);

@@ -15,10 +15,12 @@ object Devices {
         object IPv4Address[] {
             string Address="255.255.255.255";
             string Scope="global";
+            string Status="unreachable";
         }
         object IPv6Address[] {
             string Address="ff::ff";
             string Scope="global";
+            string Status="unreachable";
         }
         object SSWSta {
             string AssociatedDevice = "";
