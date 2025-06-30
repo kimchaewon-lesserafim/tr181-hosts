@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.14.1 - 2025-06-30(09:46:33 +0000)
+
+### Other
+
+- - Hosts ip address should be a reachable address if available
+
 ## Release v0.14.0 - 2025-06-17(11:39:05 +0000)
 
 ### Other
