@@ -68,13 +68,21 @@
 
 #define HOSTS_QUERY_EXPRESSION "lan and not self and physical and .Master==\"\""
 
+typedef struct hosts_alternative_sync_info {
+    amxc_htable_it_t it;         // Hash table iterator, owned by hosts_sync_info_t.alts
+    char* device_path;           // Named path to the Devices.Device. instance, dot-terminated
+    amxs_sync_ctx_t ctx;         // Synchronization context
+} hosts_alternative_sync_info_t;
+
 typedef struct hosts_sync_info {
-    char* device_path;           // Named path to the Devices.Device. instance
-    char* host_path;             // Index path to the Hosts.Host instance
-    int host_index;              // Index of the Hosts.Host. instance
-    amxs_sync_ctx_t* ctx;        // Synchronization context
-    netmodel_query_t* query;     // NetModel query to find the layer 3 interface
-    amxc_llist_it_t it;          // Linked list iterator
+    char* device_path;            // Named path to the Devices.Device. instance, dot-terminated
+    char* host_path;              // Index path to the Hosts.Host instance
+    int host_index;               // Index of the Hosts.Host. instance
+    amxs_sync_ctx_t* ctx;         // Synchronization context
+    netmodel_query_t* query;      // NetModel query to find the layer 3 interface
+    amxb_subscription_t* alt_sub; // Subscription to discover alternative devices
+    amxc_htable_t alts;           // Hash table of hosts_alternative_sync_info_t.it
+    amxc_llist_it_t it;           // Linked list iterator
 } hosts_sync_info_t;
 
 typedef struct _hosts_gmap_handles {
@@ -89,11 +97,214 @@ typedef struct _hosts_gmap_handles {
 static int hosts_setup_object_sync(const char* aliaspath,
                                    const amxc_var_t* device);
 static int hosts_destroy_object_sync(const char* path);
+static amxs_status_t sync_param_action_cb(const amxs_sync_entry_t* entry,
+                                          amxs_sync_direction_t direction, amxc_var_t* data,
+                                          void* priv);
 
 static _hosts_gmap_handles_t hosts_gmap_handles = { 0 };
 static amxc_llist_t sync_info;
 static gmap_query_t* query = NULL;
 static amxp_timer_t* retry_timer = NULL;
+
+/* For alternative devices:
+ * - keep a list of alternatives for each
+ * - for each in that list, sync the sswsta associateddevice
+ * - initially don't care about alternative active
+ */
+/* Alternative management */
+
+static void s_free_alt_sync_item(hosts_alternative_sync_info_t** info) {
+    when_null(info, exit);
+    when_null(*info, exit);
+
+    if((*info)->device_path != NULL) {
+        SAH_TRACEZ_INFO(ME, "Stopped syncing alternative '%s'", (*info)->device_path);
+    }
+
+    amxc_htable_it_clean(&(*info)->it, NULL);
+    amxs_sync_ctx_clean(&(*info)->ctx);
+    free((*info)->device_path);
+
+    free(*info);
+    *info = NULL;
+
+exit:
+    return;
+}
+
+static void s_clean_alt_sync_it(UNUSED const char* key,
+                                amxc_htable_it_t* it) {
+    hosts_alternative_sync_info_t* info = amxc_llist_it_get_data(it, hosts_alternative_sync_info_t, it);
+
+    when_null(it, exit);
+    s_free_alt_sync_item(&info);
+
+exit:
+    return;
+}
+
+static hosts_alternative_sync_info_t* s_create_alt_sync_item(const char* key) {
+    hosts_alternative_sync_info_t* info = NULL;
+    amxc_string_t path;
+
+    amxc_string_init(&path, 0);
+
+    when_str_empty_trace(key, exit, ERROR, "BUG: empty/null key");
+
+    when_failed_trace(amxc_string_setf(&path, "Devices.Device.%s.", key),
+                      exit, ERROR, "Out of memory");
+
+    info = calloc(1, sizeof(hosts_alternative_sync_info_t));
+    when_null_trace(info, exit, ERROR, "Out of memory");
+
+    amxc_htable_it_init(&info->it);
+    info->device_path = amxc_string_take_buffer(&path);
+
+    goto exit;
+
+exit:
+    amxc_string_clean(&path);
+    return info;
+}
+
+static hosts_alternative_sync_info_t* s_find_alt_sync_item(const hosts_sync_info_t* info,
+                                                           const char* key) {
+    hosts_alternative_sync_info_t* item = NULL;
+    amxc_htable_it_t* it;
+
+    when_null_trace(info, exit, ERROR, "BUG: NULL info");
+    when_str_empty_trace(key, exit, ERROR, "BUG: empty key");
+
+    it = amxc_htable_get(&info->alts, key);
+    when_null(it, exit);
+    item = amxc_htable_it_get_data(it, hosts_alternative_sync_info_t, it);
+
+exit:
+    return item;
+}
+
+static int s_init_alt_sync_ctx(const hosts_sync_info_t* info,
+                               hosts_alternative_sync_info_t* alt) {
+    int status = 0;
+    amxs_sync_object_t* obj = NULL;
+
+    status = amxs_sync_ctx_init(&alt->ctx, alt->device_path, info->host_path, AMXS_SYNC_ONLY_A_TO_B);
+
+    status |= amxs_sync_ctx_set_local_dm(&alt->ctx, NULL, hosts_manager_get_dm());
+    status |= amxs_sync_object_new_copy(&obj, "SSWSta.", ".", AMXS_SYNC_DEFAULT);
+    status |= amxs_sync_object_add_new_param(obj, "AssociatedDevice", "AssociatedDevice", AMXS_SYNC_DEFAULT, amxs_sync_param_copy_trans_cb, sync_param_action_cb, NULL);
+    status |= amxs_sync_ctx_add_object(&alt->ctx, obj);
+
+    return status;
+}
+
+static void s_setup_alt_sync(hosts_sync_info_t* info,
+                             const char* key) {
+    hosts_alternative_sync_info_t* entry = NULL;
+
+    when_str_empty_trace(key, exit, ERROR, "NULL or empty key");
+
+    entry = s_find_alt_sync_item(info, key);
+    when_not_null_trace(entry, exit, WARNING, "Alternative device '%s' for '%s' already synced",
+                        key, info->device_path);
+
+    entry = s_create_alt_sync_item(key);
+    when_null(entry, exit);
+
+    when_failed_trace(s_init_alt_sync_ctx(info, entry), delete_entry,
+                      ERROR, "Failed to create sync context for '%s'", key);
+    when_failed_trace(amxs_sync_ctx_start_sync(&entry->ctx), delete_entry,
+                      ERROR, "Failed to start sync context for '%s'", key);
+
+    when_failed_trace(amxc_htable_insert(&info->alts, key, &entry->it),
+                      delete_entry,
+                      ERROR, "Failed to store alt sync entry for '%s'", key);
+
+    SAH_TRACEZ_INFO(ME, "Syncing alternative '%s' to '%s'", key, info->host_path);
+    goto exit;
+
+delete_entry:
+    s_free_alt_sync_item(&entry);
+
+exit:
+    return;
+}
+
+static void s_sync_alt_on_instance(UNUSED const char* const sig_name,
+                                   const amxc_var_t* const data,
+                                   void* const priv) {
+    hosts_sync_info_t* info = priv;
+    const char* notification = GET_CHAR(data, "notification");
+
+    when_null_trace(info, exit, ERROR, "BUG: NULL master info");
+    when_str_empty_trace(notification, exit, ERROR, "BUG: event without notification");
+
+    if(0 == strcmp(notification, "dm:instance-added")) {
+        s_setup_alt_sync(info, GET_CHAR(data, "name"));
+    } else if(0 == strcmp(notification, "dm:instance-removed")) {
+        hosts_alternative_sync_info_t* entry = s_find_alt_sync_item(info, GET_CHAR(data, "name"));
+        s_free_alt_sync_item(&entry);
+    }
+
+exit:
+    return;
+}
+
+static void s_subscribe_alt(hosts_sync_info_t* info) {
+    amxc_string_t object;
+
+    amxc_string_init(&object, 0);
+
+    when_null(info, exit);
+
+    amxc_string_set(&object, info->device_path);
+    when_failed_trace(amxc_string_append(&object, "Alternative.", 12), exit,
+                      ERROR, "Failed to build alternative device path");
+
+    when_failed_trace(amxb_subscription_new(&(info->alt_sub),
+                                            gmap_get_bus_ctx(),
+                                            amxc_string_get(&object, 0),
+                                            "notification == 'dm:instance-added' || notification == 'dm:instance-removed'",
+                                            s_sync_alt_on_instance,
+                                            info),
+                      exit, ERROR, "Failed to subscribe to %s", amxc_string_get(&object, 0));
+
+exit:
+    amxc_string_clean(&object);
+}
+
+static void s_init_fetch_alt(hosts_sync_info_t* info) {
+    amxc_string_t object;
+    amxc_var_t data;
+    int status;
+
+    amxc_string_init(&object, 0);
+    amxc_var_init(&data);
+
+    when_null(info, exit);
+
+    amxc_string_set(&object, info->device_path);
+    when_failed_trace(amxc_string_append(&object, "Alternative.", 12), exit,
+                      ERROR, "Failed to build alternative device path");
+
+    status = amxb_get_instances(gmap_get_bus_ctx(),
+                                amxc_string_get(&object, 0),
+                                0,
+                                &data,
+                                gmap_get_timeout());
+    when_failed_trace(status, exit, ERROR,
+                      "Failed to get instances of current alternatives for '%s': %d",
+                      amxc_string_get(&object, 0), status);
+
+    amxc_var_for_each(item, amxc_var_get_first(&data)) {
+        s_setup_alt_sync(info, GET_CHAR(item, "Alias"));
+    }
+
+
+exit:
+    amxc_string_clean(&object);
+    amxc_var_clean(&data);
+}
 
 /**
  *  Get the corresponding sync information entry for the object
@@ -231,6 +442,8 @@ static void delete_item(amxc_llist_it_t* it) {
 
     when_null(it, exit);
 
+    amxb_subscription_delete(&info->alt_sub);
+    amxc_htable_clean(&info->alts, s_clean_alt_sync_it);
     amxs_sync_ctx_stop_sync(info->ctx);
     amxs_sync_ctx_delete(&info->ctx);
     netmodel_closeQuery(info->query);
@@ -673,6 +886,8 @@ static int hosts_setup_object_sync(const char* aliaspath,
     info = (hosts_sync_info_t*) calloc(1, sizeof(hosts_sync_info_t));
     when_null_trace(info, exit, ERROR, "Calloc hosts_sync_info_t failed");
 
+    amxc_htable_init(&info->alts, 0);
+
     amxc_string_setf(&indexpath, "Devices.Device.%i.", index);
     host_index = hosts_create_object(phys_address,
                                      aliaspath);
@@ -695,6 +910,9 @@ static int hosts_setup_object_sync(const char* aliaspath,
     when_failed_trace(rv, clean, ERROR, "Problem starting Hosts sync");
     info->ctx = ctx;
 
+    s_subscribe_alt(info);
+    s_init_fetch_alt(info);
+
     SAH_TRACEZ_INFO(ME, "Found new Host");
     goto exit;
 
@@ -703,6 +921,7 @@ clean:
     if(info != NULL) {
         free(info->device_path);
         free(info->host_path);
+        amxc_htable_clean(&info->alts, s_clean_alt_sync_it);
         amxc_llist_it_take(&info->it);
         free(info);
     }
