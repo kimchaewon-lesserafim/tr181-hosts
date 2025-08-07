@@ -559,6 +559,113 @@ void hosts_sync_ip_address(UNUSED void** state) {
     assert_int_equal(hosts_sync_cleanup(), 0);
 }
 
+void hosts_sync_from_alternative(UNUSED void** state) {
+    gmap_query_t query = {0};
+    const char* value = NULL;
+    amxd_object_t* host = NULL;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    // Initialize the hosts manager
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
+    assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
+
+    // Step 1: Matching device that doesn't have any alternatives set
+    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    amxut_bus_handle_events();
+    host = amxd_dm_findf(dm, "Hosts.Host.1.");
+    value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
+    assert_string_equal(value, "");
+
+    // WHEN the alternative is added, its associated device value is synced
+    mock_gmap_make_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    amxut_bus_handle_events();
+    value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
+    assert_string_equal(value, "Device.WiFi.AccessPoint.1.AssociatedDevice.1");
+
+    // WHEN further changes are made, they are synced too
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.SSWSta");
+    amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+    amxut_bus_handle_events();
+    value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
+    assert_string_equal(value, "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
+
+    // WHEN the device alternative association is stopped...
+    mock_gmap_remove_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    amxut_bus_handle_events();
+    // further changes are no longer synced
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.SSWSta");
+    amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.HomePlug.Interface.1.AssociatedDevice.12");
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+    amxut_bus_handle_events();
+    value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
+    assert_string_equal(value, "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
+
+    // cleanup
+    amxd_trans_clean(&trans);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(hosts_sync_cleanup(), 0);
+}
+
+void hosts_sync_from_alternative_at_start(UNUSED void** state) {
+    gmap_query_t query = {0};
+    const char* value = NULL;
+    amxd_object_t* host = NULL;
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+
+    // Make the devices alternatives of each other
+    mock_gmap_make_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d13");
+    mock_gmap_make_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    amxut_bus_handle_events();
+
+    // Initialize the hosts manager
+    expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
+    will_return(__wrap_gmap_query_open_ext_2, &query);
+    assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
+
+    // Step 1: Matching device with alternatives already in place
+    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    amxut_bus_handle_events();
+    host = amxd_dm_findf(dm, "Hosts.Host.1.");
+    value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
+    assert_string_equal(value, "Device.WiFi.AccessPoint.1.AssociatedDevice.1");
+
+    // WHEN further changes are made, they are synced too
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d13.SSWSta");
+    amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+    amxut_bus_handle_events();
+    value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
+    assert_string_equal(value, "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
+
+    // WHEN the device alternative association is stopped...
+    mock_gmap_remove_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    amxut_bus_handle_events();
+    // further changes are no longer synced
+    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.SSWSta");
+    amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.HomePlug.Interface.1.AssociatedDevice.12");
+    assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
+    amxd_trans_clean(&trans);
+    amxut_bus_handle_events();
+    value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
+    assert_string_equal(value, "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
+
+    // cleanup
+    amxd_trans_clean(&trans);
+    expect_value(__wrap_gmap_query_close, query, &query);
+    assert_int_equal(hosts_sync_cleanup(), 0);
+}
+
 static int s_call_import(const char* data_file) {
     amxc_var_t* data = amxut_util_read_json_from_file(data_file);
 

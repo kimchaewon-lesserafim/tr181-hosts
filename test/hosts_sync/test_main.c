@@ -81,6 +81,8 @@ int main(void) {
         cmocka_unit_test_setup_teardown(hosts_sync_wifi_device, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_config, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_ip_address, test_setup, test_teardown),
+        cmocka_unit_test_setup_teardown(hosts_sync_from_alternative, test_setup, test_teardown),
+        cmocka_unit_test_setup_teardown(hosts_sync_from_alternative_at_start, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_restore__ok, test_setup, test_teardown),
         cmocka_unit_test_setup_teardown(hosts_sync_restore__error, test_setup, test_teardown),
     };

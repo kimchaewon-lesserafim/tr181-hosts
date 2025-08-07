@@ -124,6 +124,12 @@ bool __wrap_gmap_device_clearTag(const char* key, const char* tags, const char* 
 bool __wrap_gmap_device_setTag(const char* key, const char* tags, const char* expression, gmap_traverse_mode_t mode);
 char* __wrap_gmap_devices_findByMac(const char* mac);
 
+void mock_gmap_make_alternative(const char* master,
+                                const char* alternative);
+void mock_gmap_remove_alternative(const char* master,
+                                  const char* alternative);
+
+
 #ifdef __cplusplus
 }
 #endif

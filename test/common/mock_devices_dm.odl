@@ -12,6 +12,10 @@ object Devices {
         string IPAddress="255.255.255.255";
         int32 Index;
         string Layer1Interface = "";
+        string Master = "";
+        object Alternative[] {
+            %unique %key string Alias;
+        }
         object IPv4Address[] {
             string Address="255.255.255.255";
             string Scope="global";

@@ -65,10 +65,12 @@
 #include <amxp/amxp_signal.h>
 #include <amxd/amxd_types.h>
 #include <amxd/amxd_object.h>
+#include <amxd/amxd_transaction.h>
 #include <string.h>
 
 #include <amxb/amxb_types.h>
 #include <amxut/amxut_bus.h>
+#include <amxut/amxut_macros.h>
 #include <linux/netlink.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -201,4 +203,34 @@ bool __wrap_gmap_device_setTag(const char* key, const char* tags, const char* ex
 char* __wrap_gmap_devices_findByMac(const char* mac) {
     check_expected(mac);
     return (char*) mock();
+}
+
+void mock_gmap_make_alternative(const char* master,
+                                const char* alternative) {
+    amxd_trans_t trans;
+    amxd_trans_init(&trans);
+
+    amxd_trans_select_pathf(&trans, "Devices.Device.%s.Alternative.", master);
+    amxd_trans_add_inst(&trans, 0, alternative);
+    amxd_trans_select_pathf(&trans, "Devices.Device.%s.", alternative);
+    amxd_trans_set_value(cstring_t, &trans, "Master", master);
+
+    assert_success(amxd_trans_apply(&trans, amxut_bus_dm()));
+
+    amxd_trans_clean(&trans);
+}
+
+void mock_gmap_remove_alternative(const char* master,
+                                  const char* alternative) {
+    amxd_trans_t trans;
+    amxd_trans_init(&trans);
+
+    amxd_trans_select_pathf(&trans, "Devices.Device.%s.Alternative.", master);
+    amxd_trans_del_inst(&trans, 0, alternative);
+    amxd_trans_select_pathf(&trans, "Devices.Device.%s.", alternative);
+    amxd_trans_set_value(cstring_t, &trans, "Master", "");
+
+    assert_success(amxd_trans_apply(&trans, amxut_bus_dm()));
+
+    amxd_trans_clean(&trans);
 }
