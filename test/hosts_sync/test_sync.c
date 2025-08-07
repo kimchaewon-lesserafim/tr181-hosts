@@ -230,13 +230,13 @@ void hosts_sync_add_remove_success(void** state) {
     will_return(__wrap_gmap_query_open_ext_2, &query);
     assert_int_equal(hosts_sync_init(dm, parser), 0);
 
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_3, gmap_query_expression_start_matching);
     host = amxd_dm_findf(dm, "Hosts.Host.1.");
     dhcp_path = amxd_object_get_value(cstring_t, host, "DHCPClient", NULL);
     assert_string_equal(dhcp_path, "DHCPv4.Server.Pool.lan.Client.1.");
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching);
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_stop_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_stop_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_3, gmap_query_expression_stop_matching);
 
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(hosts_sync_cleanup(), 0);
@@ -280,15 +280,15 @@ void hosts_sync_change_protected(void** state) {
     will_return(__wrap_gmap_query_open_ext_2, &query);
 
     assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
 
     /* Change host's ${global_vendor_prefix_}Protected parameter and expect gmap_device_setTag()
      * to be called */
     key = calloc(64, sizeof(char));
-    sprintf(key, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13");
+    sprintf(key, GMAP_DEV_ALIAS_2);
     expect_string(__wrap_gmap_devices_findByMac, mac, "80:E8:2C:2E:7D:89");
     will_return(__wrap_gmap_devices_findByMac, key);
-    mock_gmap_expect_setTag("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "protected",
+    mock_gmap_expect_setTag(GMAP_DEV_ALIAS_2, "protected",
                             NULL, gmap_traverse_this);
 
     prefix = GET_CHAR(amxo_parser_get_config(parser, "global_vendor_prefix_"), NULL);
@@ -303,7 +303,7 @@ void hosts_sync_change_protected(void** state) {
     amxd_trans_clean(&transaction);
     amxc_string_clean(&param);
 
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_stop_matching);
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(_hosts_manager_main(AMXO_STOP, dm, parser), 0);
     assert_int_equal(_dummy_main(AMXO_START, dm, parser), 0);
@@ -327,7 +327,7 @@ void hosts_sync_tag_untag(void** state) {
 
     /* Create a host object. Expect ${global_vendor_prefix_}Protected parameter to be false */
     assert_int_equal(_hosts_manager_main(AMXO_START, dm, parser), 0);
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
 
     prefix = GET_CHAR(amxo_parser_get_config(parser, "global_vendor_prefix_"), NULL);
     amxc_string_init(&param, 0);
@@ -345,10 +345,10 @@ void hosts_sync_tag_untag(void** state) {
     assert_int_equal(amxd_trans_apply(&transaction, dm), 0);
 
     key = calloc(64, sizeof(char));
-    sprintf(key, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13");
+    sprintf(key, GMAP_DEV_ALIAS_2);
     expect_string(__wrap_gmap_devices_findByMac, mac, "80:E8:2C:2E:7D:89");
     will_return(__wrap_gmap_devices_findByMac, key);
-    mock_gmap_expect_setTag("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "protected",
+    mock_gmap_expect_setTag(GMAP_DEV_ALIAS_2, "protected",
                             NULL, gmap_traverse_this);
 
     amxut_bus_handle_events();
@@ -365,10 +365,10 @@ void hosts_sync_tag_untag(void** state) {
     assert_int_equal(amxd_trans_apply(&transaction, dm), 0);
 
     key = calloc(64, sizeof(char));
-    sprintf(key, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13");
+    sprintf(key, GMAP_DEV_ALIAS_2);
     expect_string(__wrap_gmap_devices_findByMac, mac, "80:E8:2C:2E:7D:89");
     will_return(__wrap_gmap_devices_findByMac, key);
-    mock_gmap_expect_clearTag("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "protected",
+    mock_gmap_expect_clearTag(GMAP_DEV_ALIAS_2, "protected",
                               NULL, gmap_traverse_this);
     amxut_bus_handle_events();
     amxd_trans_clean(&transaction);
@@ -376,7 +376,7 @@ void hosts_sync_tag_untag(void** state) {
     protected = amxd_object_get_value(bool, host, amxc_string_get(&param, 0), NULL);
     assert_int_equal((int) protected, 0);
 
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_stop_matching);
     amxc_string_clean(&param);
 
     expect_value(__wrap_gmap_query_close, query, &query);
@@ -393,7 +393,7 @@ void hosts_sync_wifi_device(void** state) {
     will_return(__wrap_gmap_query_open_ext_2, &query);
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_4, gmap_query_expression_start_matching);
 
     // Verify parameters in Host object
     host = amxd_dm_findf(dm, "Hosts.Host.1.");
@@ -403,7 +403,7 @@ void hosts_sync_wifi_device(void** state) {
     assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "Layer3Interface"), NULL), "Device.IP.Interface.3");
     assert_string_equal(GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL), "Device.WiFi.AccessPoint.1.AssociatedDevice.1");
 
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", gmap_query_expression_stop_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_4, gmap_query_expression_stop_matching);
 
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(_hosts_manager_main(1, dm, parser), 0);
@@ -484,7 +484,7 @@ void hosts_sync_ip_address(UNUSED void** state) {
     will_return(__wrap_gmap_query_open_ext_2, &query);
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
     amxut_bus_handle_events();
     host = amxd_dm_findf(dm, "Hosts.Host.1.");
     addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
@@ -493,7 +493,7 @@ void hosts_sync_ip_address(UNUSED void** state) {
     assert_string_equal(addr, "123.123.123.123");
 
     // Remove v4 address in gmap
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_2 ".IPv4Address.");
     amxd_trans_del_inst(&trans, 1, NULL);
     assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
     amxd_trans_clean(&trans);
@@ -504,7 +504,7 @@ void hosts_sync_ip_address(UNUSED void** state) {
     assert_string_equal(addr, "ff::ff");
 
     // Remove v6 address in gmap
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv6Address.");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_2 ".IPv6Address.");
     amxd_trans_del_inst(&trans, 1, NULL);
     assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
     amxd_trans_clean(&trans);
@@ -515,7 +515,7 @@ void hosts_sync_ip_address(UNUSED void** state) {
     assert_string_equal(addr, "");
 
     // Add IPv4 192.168.42.42
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_2 ".IPv4Address.");
     amxd_trans_add_inst(&trans, 0, "global");
     amxd_trans_set_value(cstring_t, &trans, "Address", "192.168.42.42");
     assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
@@ -527,7 +527,7 @@ void hosts_sync_ip_address(UNUSED void** state) {
     assert_string_equal(addr, "192.168.42.42");
 
     // Add IPv4 192.168.42.1 with Scope = link
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_2 ".IPv4Address.");
     amxd_trans_add_inst(&trans, 0, "link");
     amxd_trans_set_value(cstring_t, &trans, "Address", "192.168.42.1");
     amxd_trans_set_value(cstring_t, &trans, "Scope", "link");
@@ -540,7 +540,7 @@ void hosts_sync_ip_address(UNUSED void** state) {
     assert_string_equal(addr, "192.168.42.42");
 
     // Add IPv4 192.168.42.44 with Scope = link and Status reachable
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.IPv4Address.");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_2 ".IPv4Address.");
     amxd_trans_add_inst(&trans, 0, "reachable");
     amxd_trans_set_value(cstring_t, &trans, "Address", "192.168.42.44");
     amxd_trans_set_value(cstring_t, &trans, "Scope", "link");
@@ -553,7 +553,7 @@ void hosts_sync_ip_address(UNUSED void** state) {
     addr = GET_CHAR(amxd_object_get_param_value(host, "IPAddress"), NULL);
     assert_string_equal(addr, "192.168.42.44");
 
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_stop_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_stop_matching);
 
     expect_value(__wrap_gmap_query_close, query, &query);
     assert_int_equal(hosts_sync_cleanup(), 0);
@@ -574,20 +574,20 @@ void hosts_sync_from_alternative(UNUSED void** state) {
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
     // Step 1: Matching device that doesn't have any alternatives set
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
     amxut_bus_handle_events();
     host = amxd_dm_findf(dm, "Hosts.Host.1.");
     value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
     assert_string_equal(value, "");
 
     // WHEN the alternative is added, its associated device value is synced
-    mock_gmap_make_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    mock_gmap_make_alternative(GMAP_DEV_ALIAS_2, GMAP_DEV_ALIAS_4);
     amxut_bus_handle_events();
     value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
     assert_string_equal(value, "Device.WiFi.AccessPoint.1.AssociatedDevice.1");
 
     // WHEN further changes are made, they are synced too
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.SSWSta");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_4 ".SSWSta.");
     amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
     assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
     amxd_trans_clean(&trans);
@@ -596,10 +596,10 @@ void hosts_sync_from_alternative(UNUSED void** state) {
     assert_string_equal(value, "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
 
     // WHEN the device alternative association is stopped...
-    mock_gmap_remove_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    mock_gmap_remove_alternative(GMAP_DEV_ALIAS_2, GMAP_DEV_ALIAS_4);
     amxut_bus_handle_events();
     // further changes are no longer synced
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.SSWSta");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_4 ".SSWSta.");
     amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.HomePlug.Interface.1.AssociatedDevice.12");
     assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
     amxd_trans_clean(&trans);
@@ -623,8 +623,8 @@ void hosts_sync_from_alternative_at_start(UNUSED void** state) {
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
 
     // Make the devices alternatives of each other
-    mock_gmap_make_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d13");
-    mock_gmap_make_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    mock_gmap_make_alternative(GMAP_DEV_ALIAS_2, GMAP_DEV_ALIAS_3);
+    mock_gmap_make_alternative(GMAP_DEV_ALIAS_2, GMAP_DEV_ALIAS_4);
     amxut_bus_handle_events();
 
     // Initialize the hosts manager
@@ -633,14 +633,14 @@ void hosts_sync_from_alternative_at_start(UNUSED void** state) {
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
     // Step 1: Matching device with alternatives already in place
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
     amxut_bus_handle_events();
     host = amxd_dm_findf(dm, "Hosts.Host.1.");
     value = GET_CHAR(amxd_object_get_param_value(host, "AssociatedDevice"), NULL);
     assert_string_equal(value, "Device.WiFi.AccessPoint.1.AssociatedDevice.1");
 
     // WHEN further changes are made, they are synced too
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d13.SSWSta");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_3 ".SSWSta.");
     amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
     assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
     amxd_trans_clean(&trans);
@@ -649,10 +649,10 @@ void hosts_sync_from_alternative_at_start(UNUSED void** state) {
     assert_string_equal(value, "Device.WiFi.AccessPoint.2.AssociatedDevice.10");
 
     // WHEN the device alternative association is stopped...
-    mock_gmap_remove_alternative("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", "ID-c434b692-66e3-42a8-8c03-5e99a7089d14");
+    mock_gmap_remove_alternative(GMAP_DEV_ALIAS_2, GMAP_DEV_ALIAS_4);
     amxut_bus_handle_events();
     // further changes are no longer synced
-    amxd_trans_select_pathf(&trans, "Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.SSWSta");
+    amxd_trans_select_pathf(&trans, "Devices.Device." GMAP_DEV_ALIAS_4 ".SSWSta.");
     amxd_trans_set_value(cstring_t, &trans, "AssociatedDevice", "Device.HomePlug.Interface.1.AssociatedDevice.12");
     assert_int_equal(amxd_trans_apply(&trans, hosts_manager_get_dm()), 0);
     amxd_trans_clean(&trans);
@@ -699,21 +699,21 @@ void hosts_sync_restore__ok(UNUSED void** state) {
     assert_int_equal(_hosts_manager_main(0, dm, parser), 0);
 
     amxut_dm_load_odl(TEST_FILES "/mock_extra_devices_dm.odl");
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_3, gmap_query_expression_start_matching);
     gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-beef-5e99a7099d15", gmap_query_expression_start_matching);
     amxut_bus_handle_events();
     assert_non_null(amxd_dm_findf(dm,
                                   "Hosts.Host.["
                                   "  Alias=='cpe-Host-1' && "
                                   "  PhysAddress=='80:E8:2C:2E:7D:89' && "
-                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.'"
+                                  "  DeviceReference=='Devices.Device." GMAP_DEV_ALIAS_2 ".'"
                                   "]."));
     assert_non_null(amxd_dm_findf(dm,
                                   "Hosts.Host.["
                                   "  Alias=='cpe-Host-2' && "
                                   "  PhysAddress=='80:E8:2C:2E:7D:88' && "
-                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d13.'"
+                                  "  DeviceReference=='Devices.Device." GMAP_DEV_ALIAS_3 ".'"
                                   "]."));
     assert_non_null(amxd_dm_findf(dm,
                                   "Hosts.Host.["
@@ -723,7 +723,7 @@ void hosts_sync_restore__ok(UNUSED void** state) {
                                   "]."));
     assert_null(amxd_dm_findf(dm, "Hosts.Host.cpe-Host-4."));
     assert_null(amxd_dm_findf(dm, "Hosts.Host.[PhysAddress=='80:E8:2C:2E:7D:87']."));
-    assert_null(amxd_dm_findf(dm, "Hosts.Host.[DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.']."));
+    assert_null(amxd_dm_findf(dm, "Hosts.Host.[DeviceReference=='Devices.Device." GMAP_DEV_ALIAS_4 ".']."));
     assert_null(amxd_dm_findf(dm, "Hosts.Host.cpe-Host-5."));
     assert_null(amxd_dm_findf(dm, "Hosts.Host.[PhysAddress=='80:DE:AD:2E:7D:88']."));
     assert_null(amxd_dm_findf(dm, "Hosts.Host.[DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-beef-5e99a7089d16.']."));
@@ -745,13 +745,13 @@ void hosts_sync_restore__ok(UNUSED void** state) {
                                   "Hosts.Host.["
                                   "  Alias=='cpe-Host-1' && "
                                   "  PhysAddress=='80:E8:2C:2E:7D:89' && "
-                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7099d13.'"
+                                  "  DeviceReference=='Devices.Device." GMAP_DEV_ALIAS_2 ".'"
                                   "]."));
     assert_non_null(amxd_dm_findf(dm,
                                   "Hosts.Host.["
                                   "  Alias=='cpe-Host-2' && "
                                   "  PhysAddress=='80:E8:2C:2E:7D:88' && "
-                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d13.'"
+                                  "  DeviceReference=='Devices.Device." GMAP_DEV_ALIAS_3 ".'"
                                   "]."));
     assert_non_null(amxd_dm_findf(dm,
                                   "Hosts.Host.["
@@ -773,7 +773,7 @@ void hosts_sync_restore__ok(UNUSED void** state) {
                                   "]."));
 
     // WHEN the corresponding gmap query event is then fired
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7089d14", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_4, gmap_query_expression_start_matching);
     amxut_bus_handle_events();
 
     // THEN the pre-created device is synced
@@ -781,7 +781,7 @@ void hosts_sync_restore__ok(UNUSED void** state) {
                                   "Hosts.Host.["
                                   "  Alias=='cpe-Host-4' && "
                                   "  PhysAddress=='80:E8:2C:2E:7D:87' && "
-                                  "  DeviceReference=='Devices.Device.ID-c434b692-66e3-42a8-8c03-5e99a7089d14.'"
+                                  "  DeviceReference=='Devices.Device." GMAP_DEV_ALIAS_4 ".'"
                                   "]."));
 
     // Verify PhysAddress content in Host object is upper-cased

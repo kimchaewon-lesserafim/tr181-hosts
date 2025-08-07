@@ -82,6 +82,11 @@ extern "C" {
 
 #define UNUSED __attribute__((unused))
 
+/* Test Devices.Device[] entry aliases */
+#define GMAP_DEV_ALIAS_2 "ID-c434b692-66e3-42a8-8c03-5e99a7099d13"
+#define GMAP_DEV_ALIAS_3 "ID-c434b692-66e3-42a8-8c03-5e99a7089d13"
+#define GMAP_DEV_ALIAS_4 "ID-c434b692-66e3-42a8-8c03-5e99a7089d14"
+
 int _dummy_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
 void test_init_dummy_fn_resolvers(amxo_parser_t* parser);
 

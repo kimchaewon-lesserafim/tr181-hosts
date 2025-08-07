@@ -120,7 +120,7 @@ int test_setup(void** state) {
     expect_string(__wrap_gmap_query_open_ext_2, expression, HOSTS_QUERY_EXPRESSION);
     will_return(__wrap_gmap_query_open_ext_2, &query);
     assert_int_equal(hosts_sync_init(dm, parser), 0);
-    gmap_query_exec_callback(&query, "ID-c434b692-66e3-42a8-8c03-5e99a7099d13", gmap_query_expression_start_matching);
+    gmap_query_exec_callback(&query, GMAP_DEV_ALIAS_2, gmap_query_expression_start_matching);
 
     return 0;
 }
@@ -223,7 +223,7 @@ void hosts_stats_read_once(UNUSED void** state) {
         .packets_sent = 2,
         .packets_received = 1,
     };
-    assert_true(gmap_set_stats("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", &stats));
+    assert_true(gmap_set_stats(GMAP_DEV_ALIAS_2, &stats));
 
     // EXPECT the stats to be in sync
     read_host_stats("1", &wanstats);
@@ -246,7 +246,7 @@ void hosts_stats_read_repeated(UNUSED void** state) {
         .packets_sent = 2,
         .packets_received = 1,
     };
-    assert_true(gmap_set_stats("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", &stats));
+    assert_true(gmap_set_stats(GMAP_DEV_ALIAS_2, &stats));
 
     // EXPECT the stats to be in sync
     read_host_stats("1", &wanstats);
@@ -262,7 +262,7 @@ void hosts_stats_read_repeated(UNUSED void** state) {
     stats.bytes_received *= 10;
     stats.packets_sent *= 10;
     stats.packets_received *= 10;
-    assert_true(gmap_set_stats("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", &stats));
+    assert_true(gmap_set_stats(GMAP_DEV_ALIAS_2, &stats));
 
     // BUT they are read too quickly
 
@@ -299,7 +299,7 @@ void hosts_stats_read_fail(UNUSED void** state) {
         .packets_sent = 1,
         .packets_received = 1,
     };
-    assert_true(gmap_set_stats("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", &stats));
+    assert_true(gmap_set_stats(GMAP_DEV_ALIAS_2, &stats));
 
     // EXPECT the stats to be all zero
     read_host_stats("1", &wanstats);
@@ -322,7 +322,7 @@ void hosts_stats_read_fail_after_success(UNUSED void** state) {
         .packets_sent = 2,
         .packets_received = 1,
     };
-    assert_true(gmap_set_stats("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", &stats));
+    assert_true(gmap_set_stats(GMAP_DEV_ALIAS_2, &stats));
 
     // EXPECT the stats to be in sync
     read_host_stats("1", &wanstats);
@@ -338,7 +338,7 @@ void hosts_stats_read_fail_after_success(UNUSED void** state) {
 
     // And the stats in gmap report error
     stats.status = "Error";
-    assert_true(gmap_set_stats("ID-c434b692-66e3-42a8-8c03-5e99a7099d13", &stats));
+    assert_true(gmap_set_stats(GMAP_DEV_ALIAS_2, &stats));
 
     // EXPECT the stats to be all zero
     read_host_stats("1", &wanstats);
