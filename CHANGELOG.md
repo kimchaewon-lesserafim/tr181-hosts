@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.14.2 - 2025-08-14(09:09:47 +0000)
+
+### Other
+
+- - [hosts] Sync the AssociatedDevice parameter from alternative devices
+
 ## Release v0.14.1 - 2025-06-30(09:46:33 +0000)
 
 ### Other
