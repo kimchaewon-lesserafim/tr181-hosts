@@ -46,6 +46,8 @@ install: all
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/$(COMPONENT).so $(DEST)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0660 acl/admin/$(COMPONENT).json $(DEST)$(ACLDIR)/admin/$(COMPONENT).json
 	$(INSTALL) -D -p -m 0755 scripts/$(COMPONENT).sh $(DEST)$(INITDIR)/$(COMPONENT)
+	sed -i "s/START=START_ORDER/START=83/" $(DEST)$(INITDIR)/$(COMPONENT)
+	sed -i "s/STOP=STOP_ORDER/STOP=12/" $(DEST)$(INITDIR)/$(COMPONENT)
 
 package: all
 	$(INSTALL) -D -p -m 0644 odl/hosts-manager-definitions.odl $(PKGDIR)/etc/amx/$(COMPONENT)/hosts-manager-definitions.odl
